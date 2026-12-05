@@ -111,7 +111,7 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
   const save = useMutation({
     mutationFn: () =>
       user
-        ? apiPut<User>(`/users/${user.id}`, { full_name: fullName.trim(), role, active, password: password || null } satisfies UserUpdate)
+        ? apiPut<User>(`/users/${user.id}`, { username: username.trim(), full_name: fullName.trim(), role, active, password: password || null } satisfies UserUpdate)
         : apiPost<User>("/users", { username: username.trim(), full_name: fullName.trim(), password, role } satisfies UserCreate),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success(user ? "Akun berhasil diperbarui." : "Akun baru berhasil dibuat."); onClose(); },
     onError: (e) => setError(errorMessage(e)),
@@ -119,7 +119,7 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
 
   const submit = () => {
     setError("");
-    if (!user && username.trim().length < 3) return setError("Nama pengguna minimal 3 huruf.");
+    if (username.trim().length < 3) return setError("Nama pengguna minimal 3 huruf.");
     if (!fullName.trim()) return setError("Mohon isi nama lengkap.");
     if (!user && password.length < 4) return setError("Kata sandi minimal 4 karakter.");
     if (user && password && password.length < 4) return setError("Kata sandi minimal 4 karakter.");
@@ -131,8 +131,8 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" data-testid="user-dialog">
         <DialogHeader><DialogTitle className="text-xl">{user ? "Ubah Akun" : "Tambah Akun Petugas"}</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-4">
-          <Field label="Nama Pengguna" hint={user ? "(tidak bisa diubah)" : "(untuk masuk, tanpa spasi)"}>
-            <Input className={inputCls} value={username} disabled={!!user} autoCapitalize="none" onChange={(e) => setUsername(e.target.value)} data-testid="user-username-input" />
+          <Field label="Nama Pengguna" hint="(untuk masuk, tanpa spasi)">
+            <Input className={inputCls} value={username} autoCapitalize="none" onChange={(e) => setUsername(e.target.value)} data-testid="user-username-input" />
           </Field>
           <Field label="Nama Lengkap"><Input className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} data-testid="user-fullname-input" /></Field>
           <Field label={user ? "Kata Sandi Baru" : "Kata Sandi"} hint={user ? "(kosongkan jika tidak diganti)" : undefined}>

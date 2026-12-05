@@ -31,6 +31,7 @@ class UserAdminOut(UserOut):
 
 class MeUpdate(BaseModel):
     full_name: str = Field(min_length=1, max_length=80)
+    username: Optional[str] = Field(default=None, max_length=40)
 
 
 class PasswordChange(BaseModel):
@@ -46,6 +47,7 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
+    username: Optional[str] = Field(default=None, max_length=40)
     full_name: str = Field(min_length=1, max_length=80)
     role: Role
     active: bool

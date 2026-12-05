@@ -34,6 +34,7 @@ export default function AkunSaya() {
   const user = useUser();
   const qc = useQueryClient();
   const [fullName, setFullName] = useState(user.full_name);
+  const [username, setUsername] = useState(user.username);
   const [nameError, setNameError] = useState("");
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -42,7 +43,7 @@ export default function AkunSaya() {
 
   const saveName = useMutation({
     mutationFn: (body: MeUpdate) => apiPut<User>("/auth/me", body),
-    onSuccess: (u) => { qc.setQueryData(["me"], u); setNameError(""); toast.success("Nama berhasil diperbarui."); },
+    onSuccess: (u) => { qc.setQueryData(["me"], u); setNameError(""); toast.success("Data akun berhasil diperbarui.", { description: `Nama pengguna untuk masuk: ${u.username}` }); },
     onError: (e) => setNameError(errorMessage(e)),
   });
   const changePw = useMutation({
@@ -56,8 +57,11 @@ export default function AkunSaya() {
 
   const submitName = (e: FormEvent) => {
     e.preventDefault();
+    setNameError("");
     if (!fullName.trim()) return setNameError("Nama lengkap tidak boleh kosong.");
-    saveName.mutate({ full_name: fullName.trim() });
+    if (username.trim().length < 3) return setNameError("Nama pengguna minimal 3 huruf.");
+    if (/\s/.test(username.trim())) return setNameError("Nama pengguna tidak boleh memakai spasi.");
+    saveName.mutate({ full_name: fullName.trim(), username: username.trim() });
   };
   const submitPw = (e: FormEvent) => {
     e.preventDefault();
@@ -70,7 +74,7 @@ export default function AkunSaya() {
 
   return (
     <div>
-      <PageHeader title="Akun Saya" subtitle="Ubah nama dan kata sandi akun Anda." />
+      <PageHeader title="Akun Saya" subtitle="Ubah nama, nama pengguna, dan kata sandi akun Anda." />
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel>
           <div className="mb-5 flex items-center gap-4">
@@ -86,10 +90,13 @@ export default function AkunSaya() {
             <Field label="Nama Lengkap" htmlFor="fullname">
               <Input id="fullname" className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} data-testid="account-fullname-input" />
             </Field>
-            <p className="text-sm text-[#4A6154]">Nama pengguna untuk masuk tidak bisa diubah sendiri. Hubungi Admin jika perlu diganti.</p>
+            <Field label="Nama Pengguna" hint="(dipakai untuk masuk, tanpa spasi)" htmlFor="username">
+              <Input id="username" autoCapitalize="none" className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} data-testid="account-username-input" />
+            </Field>
+            <p className="text-sm text-[#4A6154]">Jika nama pengguna diganti, gunakan nama pengguna baru saat masuk berikutnya.</p>
             {nameError && <p className={errBox} role="alert" data-testid="account-name-error">{nameError}</p>}
             <Button type="submit" className={btnPrimary} disabled={saveName.isPending} data-testid="account-name-save-button">
-              {saveName.isPending ? "Menyimpan..." : "Simpan Nama"}
+              {saveName.isPending ? "Menyimpan..." : "Simpan Perubahan"}
             </Button>
           </form>
         </Panel>

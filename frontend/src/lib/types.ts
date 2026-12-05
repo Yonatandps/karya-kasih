@@ -19,6 +19,7 @@ export interface UserAdmin extends User {
 
 export interface MeUpdate {
   full_name: string;
+  username?: string | null;
 }
 
 export interface PasswordChange {
@@ -34,6 +35,7 @@ export interface UserCreate {
 }
 
 export interface UserUpdate {
+  username?: string | null;
   full_name: string;
   role: Role;
   active: boolean;

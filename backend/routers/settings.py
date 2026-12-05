@@ -4,7 +4,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from lib.auth import admin_user, current_user, hash_password
+from lib.auth import admin_user, clean_username, current_user, hash_password
 from lib.db import db
 from lib.helpers import new_id, now_utc
 from models.schemas import OptionCreate, OptionOut, OptionUpdate, UserAdminOut, UserCreate, UserOut, UserUpdate
@@ -88,11 +88,7 @@ async def list_users(_: dict = Depends(admin_user)):
 
 @router.post("/users", response_model=UserOut)
 async def create_user(body: UserCreate, _: dict = Depends(admin_user)):
-    username = body.username.strip().lower()
-    if not re.fullmatch(r"[a-z0-9._]+", username):
-        raise HTTPException(status_code=400, detail="Nama pengguna hanya boleh huruf, angka, titik, atau garis bawah, tanpa spasi.")
-    if await db.users.find_one({"username": username}):
-        raise HTTPException(status_code=400, detail=f"Nama pengguna \"{username}\" sudah dipakai.")
+    username = await clean_username(body.username)
     doc = {"id": new_id(), "username": username, "full_name": body.full_name.strip(), "role": body.role,
            "active": True, "password_hash": hash_password(body.password), "created_at": now_utc()}
     await db.users.insert_one(doc)
@@ -109,6 +105,8 @@ async def update_user(user_id: str, body: UserUpdate, admin: dict = Depends(admi
     if target["role"] == "admin" and (not body.active or body.role != "admin") and await _active_admins(user_id) == 0:
         raise HTTPException(status_code=400, detail="Harus ada minimal satu Admin yang aktif.")
     upd: dict = {"full_name": body.full_name.strip(), "role": body.role, "active": body.active}
+    if body.username is not None and body.username.strip().lower() != target["username"]:
+        upd["username"] = await clean_username(body.username, user_id)
     if body.password:
         if len(body.password) < 4:
             raise HTTPException(status_code=400, detail="Kata sandi minimal 4 karakter.")

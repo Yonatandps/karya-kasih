@@ -3,7 +3,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 import secrets
 
-from lib.auth import COOKIE_NAME, SESSION_DAYS, current_user, hash_password, verify_password
+from lib.auth import COOKIE_NAME, SESSION_DAYS, clean_username, current_user, hash_password, verify_password
 from lib.db import db
 from lib.helpers import now_utc, today
 from models.schemas import LoginIn, MeUpdate, PasswordChange, TodayOut, UserOut
@@ -49,8 +49,11 @@ async def update_me(body: MeUpdate, user: dict = Depends(current_user)):
     full_name = body.full_name.strip()
     if not full_name:
         raise HTTPException(status_code=400, detail="Nama lengkap tidak boleh kosong.")
-    await db.users.update_one({"id": user["id"]}, {"$set": {"full_name": full_name}})
-    return user_out({**user, "full_name": full_name})
+    upd: dict = {"full_name": full_name}
+    if body.username is not None and body.username.strip().lower() != user["username"]:
+        upd["username"] = await clean_username(body.username, user["id"])
+    await db.users.update_one({"id": user["id"]}, {"$set": upd})
+    return user_out({**user, **upd})
 
 
 @router.post("/auth/change-password")

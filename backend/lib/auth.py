@@ -1,6 +1,7 @@
 """Username + password auth backed by server-side sessions in Mongo (httpOnly cookie)."""
 
 import hashlib
+import re
 import secrets
 
 from fastapi import Depends, HTTPException, Request
@@ -43,3 +44,18 @@ async def admin_user(user: dict = Depends(current_user)) -> dict:
     if user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Maaf, hanya Admin yang dapat melakukan ini.")
     return user
+
+
+async def clean_username(raw: str, exclude_id: str | None = None) -> str:
+    """Lowercase + validate a username and make sure no other account uses it."""
+    username = raw.strip().lower()
+    if len(username) < 3:
+        raise HTTPException(status_code=400, detail="Nama pengguna minimal 3 huruf.")
+    if not re.fullmatch(r"[a-z0-9._]+", username):
+        raise HTTPException(status_code=400, detail="Nama pengguna hanya boleh huruf, angka, titik, atau garis bawah, tanpa spasi.")
+    flt: dict = {"username": username}
+    if exclude_id:
+        flt["id"] = {"$ne": exclude_id}
+    if await db.users.find_one(flt):
+        raise HTTPException(status_code=400, detail=f"Nama pengguna \"{username}\" sudah dipakai.")
+    return username
