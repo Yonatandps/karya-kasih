@@ -1,16 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Lock, Pencil, Plus, UserPlus } from "lucide-react";
+import { Lock, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, NativeSelect, PageHeader, Panel, btnPrimary, btnSecondary, inputCls } from "@/components/common";
-import { apiGet, apiPost, apiPut } from "@/lib/api";
-import { errorMessage } from "@/lib/format";
+import { ConfirmDialog, Field, NativeSelect, PageHeader, Panel, btnPrimary, btnSecondary, inputCls } from "@/components/common";
+import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
+import { errorMessage, formatDateTime } from "@/lib/format";
 import { useOptions, useUser } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import type { OptionItem, OptionKind, Role, User, UserCreate, UserUpdate } from "@/lib/types";
+import type { OptionItem, OptionKind, Role, User, UserAdmin, UserCreate, UserUpdate } from "@/lib/types";
 
 export function AdminOnly({ children }: { children: ReactNode }) {
   const user = useUser();
@@ -159,8 +159,15 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
 
 function UserManager() {
   const me = useUser();
-  const users = useQuery({ queryKey: ["users"], queryFn: () => apiGet<User[]>("/users") });
+  const qc = useQueryClient();
+  const users = useQuery({ queryKey: ["users"], queryFn: () => apiGet<UserAdmin[]>("/users") });
   const [dialog, setDialog] = useState<{ user: User | null } | null>(null);
+  const [deleting, setDeleting] = useState<UserAdmin | null>(null);
+  const remove = useMutation({
+    mutationFn: (u: UserAdmin) => apiDelete(`/users/${u.id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success("Akun berhasil dihapus."); setDeleting(null); },
+    onError: (e) => { setDeleting(null); toast.error(errorMessage(e)); },
+  });
   return (
     <Panel>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -178,6 +185,9 @@ function UserManager() {
             <div className="flex-1">
               <p className="text-base font-bold">{u.full_name} {u.id === me.id && <span className="font-normal text-[#4A6154]">(Anda)</span>}</p>
               <p className="text-sm text-[#4A6154]">Nama pengguna: {u.username}</p>
+              <p className="text-sm text-[#4A6154]" data-testid={`user-meta-${u.id}`}>
+                Terakhir masuk: {u.last_login_at ? formatDateTime(u.last_login_at) : "belum pernah"} · {u.record_count} catatan dibuat
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-[#E8F5E9] px-3 py-1 text-sm font-semibold text-[#1B5E3C]">{ROLE_LABEL[u.role]}</span>
@@ -185,11 +195,24 @@ function UserManager() {
               <Button className={`${btnSecondary} h-11 px-4`} onClick={() => setDialog({ user: u })} data-testid={`user-edit-${u.id}`}>
                 <Pencil className="size-4" /> Ubah
               </Button>
+              {u.id !== me.id && (
+                <Button className="h-11 rounded-xl border border-[#F3B4B4] bg-white px-4 text-base font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]" onClick={() => setDeleting(u)} data-testid={`user-delete-${u.id}`}>
+                  <Trash2 className="size-4" /> Hapus
+                </Button>
+              )}
             </div>
           </div>
         ))}
       </div>
       {dialog && <UserDialog user={dialog.user} onClose={() => setDialog(null)} />}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title="Hapus akun ini?"
+        description={`Akun "${deleting?.full_name ?? ""}" akan dihapus dan tidak bisa masuk lagi. Catatan yang pernah dibuat tetap tersimpan dengan namanya. Jika hanya ingin menghentikan sementara, pilih Ubah lalu Nonaktif.`}
+        onConfirm={() => deleting && remove.mutate(deleting)}
+        pending={remove.isPending}
+      />
     </Panel>
   );
 }

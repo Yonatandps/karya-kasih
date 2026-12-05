@@ -11,6 +11,7 @@ import Riwayat from "@/pages/Riwayat";
 import Laporan from "@/pages/Laporan";
 import Pengaturan from "@/pages/Pengaturan";
 import MenuLainnya from "@/pages/MenuLainnya";
+import AkunSaya from "@/pages/AkunSaya";
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/riwayat" element={<Riwayat />} />
           <Route path="/laporan" element={<Laporan />} />
           <Route path="/pengaturan" element={<Pengaturan />} />
+          <Route path="/akun" element={<AkunSaya />} />
           <Route path="/menu" element={<MenuLainnya />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -24,6 +24,20 @@ class UserOut(BaseModel):
     active: bool
 
 
+class UserAdminOut(UserOut):
+    last_login_at: Optional[datetime] = None
+    record_count: int = 0
+
+
+class MeUpdate(BaseModel):
+    full_name: str = Field(min_length=1, max_length=80)
+
+
+class PasswordChange(BaseModel):
+    old_password: str
+    new_password: str = Field(min_length=4, max_length=100)
+
+
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=40)
     full_name: str = Field(min_length=1, max_length=80)

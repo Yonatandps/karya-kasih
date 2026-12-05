@@ -7,6 +7,8 @@ Inventory + money-donation logbook for a nursing home. All UI in Bahasa Indonesi
 - Roles: `admin` (everything) and `petugas` (record masuk/keluar/sumbangan, view stok & riwayat).
 - Admin-only: edit/delete records (Riwayat), edit/delete items (Stok), Laporan (/laporan, /api/reports/*), Pengaturan (/pengaturan: kategori, keterangan, satuan, pengguna).
 - Seed accounts: see memory/test_credentials.md.
+- Akun Saya (/akun, all users): change own full name (PUT /api/auth/me) and password (POST /api/auth/change-password, requires old password; signs out other devices).
+- Admin Pengaturan → Pengguna: add, edit (name/role/active/reset password), delete (DELETE /api/users/{id}; not self; must keep >=1 active admin). List shows last_login_at + record_count. Deleted users' records keep created_by_name.
 
 ## Data (MongoDB, string uuid ids)
 users, sessions, categories, units, reasons (option lists: id,name,active,order), items (name, name_lower unique, category_id, unit_id, stock, min_stock=5), incoming, outgoing (reason_id, other_note), donations (amount int Rupiah). Every record stores created_by, created_by_name, created_at.

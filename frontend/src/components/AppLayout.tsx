@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, Outlet } from "react-router-dom";
 import {
-  ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, HandCoins, History, Home, LogOut, Menu, Package, Settings,
+  ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, HandCoins, History, Home, LogOut, Menu, Package, Settings, UserCircle,
 } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { endSession } from "@/lib/session";
@@ -16,6 +16,7 @@ export const NAV = [
   { to: "/stok", label: "Stok Barang", icon: Package, testid: "nav-stok" },
   { to: "/sumbangan", label: "Sumbangan", icon: HandCoins, testid: "nav-sumbangan" },
   { to: "/riwayat", label: "Riwayat", icon: History, testid: "nav-riwayat" },
+  { to: "/akun", label: "Akun Saya", icon: UserCircle, testid: "nav-akun" },
   { to: "/laporan", label: "Laporan", icon: FileSpreadsheet, testid: "nav-laporan", admin: true },
   { to: "/pengaturan", label: "Pengaturan", icon: Settings, testid: "nav-pengaturan", admin: true },
 ];
@@ -75,10 +76,10 @@ export default function AppLayout() {
         </nav>
         <div className="border-t border-white/10 p-4">
           {user && (
-            <div className="mb-3 px-2" data-testid="sidebar-user">
+            <Link to="/akun" className="mb-3 block rounded-xl px-2 py-1 transition-colors duration-150 hover:bg-[#244D38]" data-testid="sidebar-user">
               <p className="text-base font-semibold">{user.full_name}</p>
-              <p className="text-sm text-[#C2D6CB]">{isAdmin ? "Admin" : "Petugas"}</p>
-            </div>
+              <p className="text-sm text-[#C2D6CB]">{isAdmin ? "Admin" : "Petugas"} · Lihat akun</p>
+            </Link>
           )}
           <button
             onClick={logout}

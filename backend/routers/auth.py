@@ -3,10 +3,10 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 import secrets
 
-from lib.auth import COOKIE_NAME, SESSION_DAYS, current_user, verify_password
+from lib.auth import COOKIE_NAME, SESSION_DAYS, current_user, hash_password, verify_password
 from lib.db import db
 from lib.helpers import now_utc, today
-from models.schemas import LoginIn, TodayOut, UserOut
+from models.schemas import LoginIn, MeUpdate, PasswordChange, TodayOut, UserOut
 
 router = APIRouter()
 
@@ -23,6 +23,7 @@ async def login(body: LoginIn, response: Response):
     if not user.get("active"):
         raise HTTPException(status_code=403, detail="Akun Anda sudah dinonaktifkan. Hubungi Admin.")
     token = secrets.token_urlsafe(32)
+    await db.users.update_one({"id": user["id"]}, {"$set": {"last_login_at": now_utc()}})
     await db.sessions.insert_one({"token": token, "user_id": user["id"], "created_at": now_utc()})
     response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax", path="/",
                         max_age=int(timedelta(days=SESSION_DAYS).total_seconds()))
@@ -41,6 +42,27 @@ async def logout(request: Request, response: Response):
 @router.get("/auth/me", response_model=UserOut)
 async def me(user: dict = Depends(current_user)):
     return user_out(user)
+
+
+@router.put("/auth/me", response_model=UserOut)
+async def update_me(body: MeUpdate, user: dict = Depends(current_user)):
+    full_name = body.full_name.strip()
+    if not full_name:
+        raise HTTPException(status_code=400, detail="Nama lengkap tidak boleh kosong.")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"full_name": full_name}})
+    return user_out({**user, "full_name": full_name})
+
+
+@router.post("/auth/change-password")
+async def change_password(body: PasswordChange, request: Request, user: dict = Depends(current_user)):
+    if not verify_password(body.old_password, user["password_hash"]):
+        raise HTTPException(status_code=400, detail="Kata sandi lama salah.")
+    if body.old_password == body.new_password:
+        raise HTTPException(status_code=400, detail="Kata sandi baru harus berbeda dari kata sandi lama.")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(body.new_password)}})
+    # Sign out every other device; keep the current session.
+    await db.sessions.delete_many({"user_id": user["id"], "token": {"$ne": request.cookies.get(COOKIE_NAME)}})
+    return {"ok": True}
 
 
 @router.get("/today", response_model=TodayOut)

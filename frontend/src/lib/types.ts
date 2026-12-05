@@ -12,6 +12,20 @@ export interface User {
   active: boolean;
 }
 
+export interface UserAdmin extends User {
+  last_login_at: string | null;
+  record_count: number;
+}
+
+export interface MeUpdate {
+  full_name: string;
+}
+
+export interface PasswordChange {
+  old_password: string;
+  new_password: string;
+}
+
 export interface UserCreate {
   username: string;
   full_name: string;

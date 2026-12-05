@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from lib.auth import admin_user, current_user, hash_password
 from lib.db import db
 from lib.helpers import new_id, now_utc
-from models.schemas import OptionCreate, OptionOut, OptionUpdate, UserCreate, UserOut, UserUpdate
+from models.schemas import OptionCreate, OptionOut, OptionUpdate, UserAdminOut, UserCreate, UserOut, UserUpdate
 from routers.auth import user_out
 
 router = APIRouter()
@@ -66,10 +66,24 @@ async def update_option(kind: str, option_id: str, body: OptionUpdate, _: dict =
 
 
 # ---------- Pengguna ----------
-@router.get("/users", response_model=list[UserOut])
+async def _record_counts() -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for coll in ("incoming", "outgoing", "donations"):
+        async for row in db[coll].aggregate([{"$group": {"_id": "$created_by", "n": {"$sum": 1}}}]):
+            counts[row["_id"]] = counts.get(row["_id"], 0) + row["n"]
+    return counts
+
+
+async def _active_admins(exclude_id: str) -> int:
+    return await db.users.count_documents({"role": "admin", "active": True, "id": {"$ne": exclude_id}})
+
+
+@router.get("/users", response_model=list[UserAdminOut])
 async def list_users(_: dict = Depends(admin_user)):
     docs = await db.users.find({}, {"_id": 0}).sort("created_at", 1).to_list(1000)
-    return [user_out(d) for d in docs]
+    counts = await _record_counts()
+    return [UserAdminOut(**user_out(d).model_dump(), last_login_at=d.get("last_login_at"),
+                         record_count=counts.get(d["id"], 0)) for d in docs]
 
 
 @router.post("/users", response_model=UserOut)
@@ -92,6 +106,8 @@ async def update_user(user_id: str, body: UserUpdate, admin: dict = Depends(admi
         raise HTTPException(status_code=404, detail="Pengguna tidak ditemukan.")
     if user_id == admin["id"] and (not body.active or body.role != "admin"):
         raise HTTPException(status_code=400, detail="Anda tidak dapat menonaktifkan atau menurunkan hak akses akun Anda sendiri.")
+    if target["role"] == "admin" and (not body.active or body.role != "admin") and await _active_admins(user_id) == 0:
+        raise HTTPException(status_code=400, detail="Harus ada minimal satu Admin yang aktif.")
     upd: dict = {"full_name": body.full_name.strip(), "role": body.role, "active": body.active}
     if body.password:
         if len(body.password) < 4:
@@ -101,3 +117,18 @@ async def update_user(user_id: str, body: UserUpdate, admin: dict = Depends(admi
     if not body.active:
         await db.sessions.delete_many({"user_id": user_id})
     return user_out({**target, **upd})
+
+
+@router.delete("/users/{user_id}")
+async def delete_user(user_id: str, admin: dict = Depends(admin_user)):
+    target = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not target:
+        raise HTTPException(status_code=404, detail="Pengguna tidak ditemukan.")
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="Anda tidak dapat menghapus akun Anda sendiri.")
+    if target["role"] == "admin" and await _active_admins(user_id) == 0:
+        raise HTTPException(status_code=400, detail="Harus ada minimal satu Admin yang aktif.")
+    # Records keep created_by_name, so history still shows who recorded them.
+    await db.users.delete_one({"id": user_id})
+    await db.sessions.delete_many({"user_id": user_id})
+    return {"ok": True}
