@@ -1,0 +1,218 @@
+{
+  "project_name": "Logistik Karya Kasih Jakarta",
+  "app_type": "dashboard / mobile_web_app (hybrid_fullstack)",
+  "language": "id (Bahasa Indonesia)",
+  "theme": "light_by_default",
+  "emotional_tone": "Hangat, tenang, bersahabat, terpercaya, dan sangat mudah digunakan (khusus lansia & relawan panti werda)",
+  "design_principles": [
+    "Elderly-first UX: Ukuran teks minimal 16px (body), tombol berukuran besar (min-height 48px) dengan target sentuh lapang.",
+    "Palet Alam Lembut: Dominasi hijau sage lembut (#2E7D5B / #1B5E3C), putih bersih (#FFFFFF), dan abu-abu muda lembut (#F4F7F5 / #E9EFEA).",
+    "Kontras Tegas & Jelas: Teks gelap di atas latar terang selalu memenuhi WCAG AA/AAA (>= 4.5:1, mayoritas >= 7:1) untuk keterbacaan mata lansia.",
+    "Formulir Ramah Pengguna: Input besar, label jelas di atas, tombol chip besar untuk pilihan keterangan, validasi stok instan.",
+    "Navigasi Ganda Nyaman: Sidebar permanen di desktop + Bottom navigation bar ergonomis di layar ponsel.",
+    "Bebas Jargon & Grafik Rumit: Gunakan istilah Indonesia sehari-hari, hindari animasi berlebih atau diagram membingungkan."
+  ],
+  "colors": {
+    "palette_notes": "Mengikuti instruksi pengguna: hijau lembut (sage/emerald ramah), putih, dan abu-abu muda dengan aksen fungsional kontras tinggi.",
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F4F7F5",
+        "on_bg": "#14261C",
+        "on_bg_muted": "#40594B",
+        "roles": {
+          "link": "#1B5E3C",
+          "error": "#B91C1C",
+          "success": "#15803D",
+          "warning": "#B45309"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#14261C",
+        "on_bg_muted": "#4A6154",
+        "roles": {
+          "border": "#D8E2DC",
+          "hover": "#EAF2EC"
+        }
+      },
+      {
+        "name": "sidebar",
+        "kind": "solid",
+        "bg": "#1B3B2B",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#C2D6CB",
+        "roles": {
+          "active_bg": "#2E7D5B",
+          "active_text": "#FFFFFF",
+          "hover_bg": "#244D38"
+        }
+      },
+      {
+        "name": "card_stat_primary",
+        "kind": "solid",
+        "bg": "#E8F5E9",
+        "on_bg": "#1B5E3C",
+        "on_bg_muted": "#2E7D5B"
+      },
+      {
+        "name": "card_stat_warning",
+        "kind": "solid",
+        "bg": "#FEF3C7",
+        "on_bg": "#92400E",
+        "on_bg_muted": "#B45309"
+      },
+      {
+        "name": "card_stat_info",
+        "kind": "solid",
+        "bg": "#E0F2FE",
+        "on_bg": "#075985",
+        "on_bg_muted": "#0369A1"
+      },
+      {
+        "name": "badge_low_stock",
+        "kind": "solid",
+        "bg": "#FEE2E2",
+        "on_bg": "#991B1B",
+        "on_bg_muted": "#B91C1C"
+      },
+      {
+        "name": "badge_success",
+        "kind": "solid",
+        "bg": "#DCFCE7",
+        "on_bg": "#166534",
+        "on_bg_muted": "#15803D"
+      },
+      {
+        "name": "mobile_bottom_nav",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#14261C",
+        "on_bg_muted": "#5C7366",
+        "roles": {
+          "active_text": "#1B5E3C",
+          "active_indicator": "#E8F5E9"
+        }
+      }
+    ],
+    "accent": "#2E7D5B",
+    "on_accent": "#FFFFFF",
+    "accent_hover": "#24664A",
+    "secondary_action": "#E9EFEA",
+    "on_secondary_action": "#14261C"
+  },
+  "typography": {
+    "font_family_heading": "Plus Jakarta Sans, sans-serif",
+    "font_family_body": "Plus Jakarta Sans, sans-serif",
+    "import_statement": "@import \"@fontsource-variable/plus-jakarta-sans\";",
+    "scale_px": {
+      "display": 40,
+      "h1": 32,
+      "h2": 26,
+      "h3": 20,
+      "body": 16,
+      "caption": 14
+    },
+    "elderly_rules": [
+      "Ukuran teks utama/body tidak boleh di bawah 16px (text-base).",
+      "Label form dan teks penjelas minimal 15px-16px.",
+      "Teks tombol minimal 16px font-semibold atau font-bold.",
+      "Line height dibuat renggang (leading-relaxed) untuk mempermudah membaca kalimat panjang.",
+      "Kontras warna teks terhadap latar belakang selalu dijaga di atas 5:1."
+    ]
+  },
+  "entry_surfaces": {
+    "/login": "Layar masuk ramah dengan logo hati/kepedulian, kartu putih bersih di tengah, form nama pengguna & kata sandi dengan input besar dan tombol masuk hijau yang lapang.",
+    "/": "Dashboard utama: Salam hangat Selamat Datang di Karya Kasih Jakarta, 3 tombol aksi cepat besar di bagian atas, 4 kartu ringkasan logistik & donasi, serta tabel ringkas barang & peringatan stok menipis."
+  },
+  "layouts": {
+    "desktop": {
+      "structure": "Sidebar vertikal tetap di sebelah kiri (w-64) + Area konten utama dengan scroll halus di sebelah kanan.",
+      "sidebar_items": [
+        { "name": "Beranda", "path": "/", "icon": "Home" },
+        { "name": "Barang Masuk", "path": "/barang-masuk", "icon": "ArrowDownToLine" },
+        { "name": "Barang Keluar", "path": "/barang-keluar", "icon": "ArrowUpFromLine" },
+        { "name": "Stok Barang", "path": "/stok", "icon": "Package" },
+        { "name": "Sumbangan", "path": "/sumbangan", "icon": "HeartHandshake" },
+        { "name": "Riwayat", "path": "/riwayat", "icon": "History" },
+        { "name": "Laporan", "path": "/laporan", "icon": "FileSpreadsheet" },
+        { "name": "Pengaturan", "path": "/pengaturan", "icon": "Settings", "admin_only": true }
+      ]
+    },
+    "mobile": {
+      "structure": "Header atas sederhana berisi logo & nama panti + Bottom Navigation Bar terfiksasi di bawah layar ponsel dengan ikon & teks besar yang mudah disentuh jempol.",
+      "bottom_nav_items": [
+        { "name": "Beranda", "path": "/", "icon": "Home" },
+        { "name": "Masuk", "path": "/barang-masuk", "icon": "ArrowDownToLine" },
+        { "name": "Keluar", "path": "/barang-keluar", "icon": "ArrowUpFromLine" },
+        { "name": "Stok", "path": "/stok", "icon": "Package" },
+        { "name": "Lainnya", "path": "/menu-lainnya", "icon": "Menu" }
+      ]
+    }
+  },
+  "key_components": [
+    {
+      "name": "DashboardHeroCards",
+      "path": "frontend/src/components/dashboard/StatCards.tsx",
+      "description": "4 kartu info berukuran besar: Jenis Barang Tersedia, Barang Masuk Bulan Ini, Barang Keluar Bulan Ini, dan Total Sumbangan Bulan Ini (Rp)."
+    },
+    {
+      "name": "QuickActionButtons",
+      "path": "frontend/src/components/dashboard/QuickActions.tsx",
+      "description": "3 tombol berukuran besar di bagian atas dashboard (+ Tambah Barang Masuk, + Tambah Barang Keluar, + Catat Sumbangan) dengan warna hijau mencolok, ikon besar, dan padding nyaman."
+    },
+    {
+      "name": "BarangMasukForm",
+      "path": "frontend/src/components/forms/BarangMasukForm.tsx",
+      "description": "Formulir input barang masuk: pilih barang existing atau tambah nama barang baru, kategori, jumlah, satuan, tanggal, nama pemberi (opsional), dan catatan (opsional)."
+    },
+    {
+      "name": "BarangKeluarForm",
+      "path": "frontend/src/components/forms/BarangKeluarForm.tsx",
+      "description": "Formulir barang keluar: pilih barang (otomatis menampilkan sisa stok), jumlah, tanggal, dan tombol chip besar untuk keterangan ('Kebutuhan Lansia', 'Dapur/Konsumsi', 'Kesehatan/Obat', 'Kebersihan', 'Lainnya' yang memunculkan input teks). Validasi pencegahan jika stok tidak mencukupi."
+    },
+    {
+      "name": "StokBarangTable",
+      "path": "frontend/src/components/stok/StokTable.tsx",
+      "description": "Daftar inventaris dengan kolom pencarian besar, filter kategori, dan badge warna jelas untuk Stok Cukup (hijau), Stok Menipis (kuning), dan Stok Habis (merah)."
+    },
+    {
+      "name": "SumbanganModule",
+      "path": "frontend/src/components/sumbangan/SumbanganView.tsx",
+      "description": "Pencatatan sumbangan uang/barang dengan 3 kartu ringkasan (Hari Ini, Bulan Ini, Seluruhnya) dan riwayat donatur."
+    },
+    {
+      "name": "RiwayatTabs",
+      "path": "frontend/src/components/riwayat/RiwayatView.tsx",
+      "description": "Riwayat transaksi dengan 3 tab besar (Barang Masuk, Barang Keluar, Sumbangan), filter tanggal/kategori, serta tombol edit & hapus khusus admin disertai modal konfirmasi."
+    },
+    {
+      "name": "LaporanExport",
+      "path": "frontend/src/components/laporan/LaporanView.tsx",
+      "description": "Laporan logistik dan donasi dengan pemilihan rentang tanggal, tombol Cetak langsung, Unduh PDF, dan Unduh Excel."
+    },
+    {
+      "name": "PengaturanAdmin",
+      "path": "frontend/src/components/pengaturan/PengaturanView.tsx",
+      "description": "Manajemen Master Data (Kategori Barang, Satuan, Keterangan Keluar) dan Pengguna (Tambah, Edit, Nonaktifkan)."
+    }
+  ],
+  "accessibility": {
+    "min_touch_target": "48px x 48px untuk semua tombol dan navigasi",
+    "font_contrast_ratio": "Minimal 4.5:1 untuk teks normal, rata-rata 7:1",
+    "input_padding": "py-3 px-4 dengan font-size 16px agar keyboard iOS tidak auto-zoom",
+    "focus_rings": "focus:ring-2 focus:ring-[#2E7D5B] focus:ring-offset-2",
+    "test_attributes": "Wajib sertakan data-testid di semua tombol, input form, kartu info, dan baris tabel (contoh: data-testid='btn-tambah-barang-masuk')"
+  },
+  "instructions_to_main_agent": [
+    "Pastikan seluruh teks antarmuka menggunakan Bahasa Indonesia yang santun, jelas, dan baku (contoh: 'Nama Pengguna', 'Kata Sandi', 'Masuk', 'Simpan', 'Batal', 'Unduh Laporan').",
+    "Gunakan warna utama Hijau Sage (#2E7D5B) untuk tombol aksi utama dan header aktif, latar abu-abu lembut (#F4F7F5), dan kartu putih (#FFFFFF) dengan border halus (#D8E2DC).",
+    "Hindari animasi kompleks atau pergerakan layar yang cepat. Cukup gunakan transisi halus 150ms.",
+    "Pastikan format angka mata uang menggunakan format Rupiah Indonesia yang benar (contoh: Rp 1.500.000).",
+    "Sediakan data awal (seed) yang realistis untuk panti werda: beras, popok dewasa (diapers), minyak goreng, susu lansia, obat flu & vitamin, sabun cair, kasur busa, dan sumbangan tunai dari para donatur.",
+    "Dukung akun default: Admin ('admin' / 'admin123') dan Staf/Relawan ('staf' / 'staf123') agar mudah diuji."
+  ]
+}

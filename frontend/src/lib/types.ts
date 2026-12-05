@@ -1,0 +1,163 @@
+// Hand-written mirrors of backend/models/schemas.py — keep in sync with the Pydantic models.
+
+export type Role = "admin" | "petugas";
+export type StockStatus = "cukup" | "menipis" | "habis";
+export type OptionKind = "categories" | "units" | "reasons";
+
+export interface User {
+  id: string;
+  username: string;
+  full_name: string;
+  role: Role;
+  active: boolean;
+}
+
+export interface UserCreate {
+  username: string;
+  full_name: string;
+  password: string;
+  role: Role;
+}
+
+export interface UserUpdate {
+  full_name: string;
+  role: Role;
+  active: boolean;
+  password?: string | null;
+}
+
+export interface OptionItem {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+export interface Item {
+  id: string;
+  name: string;
+  category_id: string;
+  category_name: string;
+  unit_id: string;
+  unit_name: string;
+  stock: number;
+  min_stock: number;
+  status: StockStatus;
+  updated_at: string;
+}
+
+export interface ItemUpdate {
+  name: string;
+  category_id: string;
+  unit_id: string;
+  min_stock: number;
+}
+
+export interface NewItemIn {
+  name: string;
+  category_id: string;
+  unit_id: string;
+}
+
+export interface IncomingCreate {
+  item_id?: string | null;
+  new_item?: NewItemIn | null;
+  quantity: number;
+  date: string;
+  giver: string;
+  note: string;
+}
+
+export interface IncomingUpdate {
+  quantity: number;
+  date: string;
+  giver: string;
+  note: string;
+}
+
+export interface Incoming {
+  id: string;
+  item_id: string;
+  item_name: string;
+  category_name: string;
+  unit_name: string;
+  quantity: number;
+  date: string;
+  giver: string;
+  note: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface OutgoingCreate {
+  item_id: string;
+  quantity: number;
+  date: string;
+  reason_id: string;
+  other_note: string;
+}
+
+export type OutgoingUpdate = Omit<OutgoingCreate, "item_id">;
+
+export interface Outgoing {
+  id: string;
+  item_id: string;
+  item_name: string;
+  category_name: string;
+  unit_name: string;
+  quantity: number;
+  date: string;
+  reason_id: string;
+  reason_name: string;
+  other_note: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface DonationCreate {
+  donor_name: string;
+  amount: number;
+  date: string;
+  note: string;
+}
+
+export interface Donation {
+  id: string;
+  donor_name: string;
+  amount: number;
+  date: string;
+  note: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface DonationSummary {
+  today: number;
+  month: number;
+  total: number;
+}
+
+export interface TodayOut {
+  date: string;
+}
+
+export interface Dashboard {
+  today: string;
+  item_types: number;
+  incoming_month: number;
+  outgoing_month: number;
+  donation_month: number;
+  recent_incoming: Incoming[];
+  recent_outgoing: Outgoing[];
+  recent_donations: Donation[];
+  low_stock: Item[];
+}
+
+export type ReportKind = "masuk" | "keluar" | "stok" | "sumbangan";
+
+export interface Report {
+  title: string;
+  period: string;
+  headers: string[];
+  rows: string[][];
+  summary: string;
+}

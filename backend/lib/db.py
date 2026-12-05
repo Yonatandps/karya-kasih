@@ -18,7 +18,25 @@ logger = logging.getLogger(__name__)
 
 # One entry per collection: every field a route filters, sorts, or dedupes on. Applied by ensure_indexes() at startup.
 INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [IndexModel([("timestamp", DESCENDING)], name="timestamp_desc")],
+    "users": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+              IndexModel([("username", ASCENDING)], name="username", unique=True)],
+    "sessions": [IndexModel([("token", ASCENDING)], name="token", unique=True),
+                 IndexModel([("user_id", ASCENDING)], name="user_id"),
+                 IndexModel([("created_at", ASCENDING)], name="ttl", expireAfterSeconds=14 * 24 * 3600)],
+    "categories": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "units": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "reasons": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "items": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+              IndexModel([("name_lower", ASCENDING)], name="name_lower", unique=True),
+              IndexModel([("category_id", ASCENDING)], name="category_id")],
+    "incoming": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                 IndexModel([("item_id", ASCENDING)], name="item_id"),
+                 IndexModel([("date", DESCENDING), ("created_at", DESCENDING)], name="date_desc")],
+    "outgoing": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                 IndexModel([("item_id", ASCENDING)], name="item_id"),
+                 IndexModel([("date", DESCENDING), ("created_at", DESCENDING)], name="date_desc")],
+    "donations": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                  IndexModel([("date", DESCENDING), ("created_at", DESCENDING)], name="date_desc")],
 }
 
 
