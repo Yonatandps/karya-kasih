@@ -1,35 +1,20 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Lock, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { Pencil, Plus, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ConfirmDialog, Field, NativeSelect, PageHeader, Panel, btnPrimary, btnSecondary, inputCls } from "@/components/common";
+import { ConfirmDialog, Field, NativeSelect, PageHeader, Panel, Restricted, btnPrimary, btnSecondary, inputCls } from "@/components/common";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
 import { errorMessage, formatDateTime } from "@/lib/format";
-import { useOptions, useUser } from "@/lib/queries";
+import { can, useOptions, useUser } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import type { OptionItem, OptionKind, Role, User, UserAdmin, UserCreate, UserUpdate } from "@/lib/types";
+import type { Module, OptionItem, OptionKind, Perms, RoleIn, RoleOut, User, UserAdmin, UserCreate, UserUpdate } from "@/lib/types";
 
-export function AdminOnly({ children }: { children: ReactNode }) {
-  const user = useUser();
-  if (user.role !== "admin") {
-    return (
-      <Panel className="flex flex-col items-center gap-3 py-10 text-center" data-testid="admin-only-message">
-        <Lock className="size-10 text-[#5C7366]" />
-        <p className="text-xl font-bold">Halaman ini khusus Admin</p>
-        <p className="text-base text-[#40594B]">Silakan hubungi Admin panti jika Anda memerlukan akses.</p>
-      </Panel>
-    );
-  }
-  return <>{children}</>;
-}
-
-const ROLE_LABEL: Record<Role, string> = { admin: "Admin", petugas: "Petugas" };
 const errBox = "rounded-xl bg-[#FEE2E2] px-4 py-3 text-base text-[#991B1B]";
 
-function OptionManager({ kind, label, help }: { kind: OptionKind; label: string; help: string }) {
+export function OptionManager({ kind, label, help }: { kind: OptionKind; label: string; help: string }) {
   const qc = useQueryClient();
   const list = useOptions(kind, true);
   const [name, setName] = useState("");
@@ -103,7 +88,8 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
   const qc = useQueryClient();
   const [username, setUsername] = useState(user?.username ?? "");
   const [fullName, setFullName] = useState(user?.full_name ?? "");
-  const [role, setRole] = useState<Role>(user?.role ?? "petugas");
+  const roles = useQuery({ queryKey: ["roles"], queryFn: () => apiGet<RoleOut[]>("/roles") });
+  const [roleId, setRoleId] = useState(user?.role_id ?? "");
   const [active, setActive] = useState(user?.active ?? true);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -111,8 +97,8 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
   const save = useMutation({
     mutationFn: () =>
       user
-        ? apiPut<User>(`/users/${user.id}`, { username: username.trim(), full_name: fullName.trim(), role, active, password: password || null } satisfies UserUpdate)
-        : apiPost<User>("/users", { username: username.trim(), full_name: fullName.trim(), password, role } satisfies UserCreate),
+        ? apiPut<User>(`/users/${user.id}`, { username: username.trim(), full_name: fullName.trim(), role_id: roleId || null, active, password: password || null } satisfies UserUpdate)
+        : apiPost<User>("/users", { username: username.trim(), full_name: fullName.trim(), password, role_id: roleId } satisfies UserCreate),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["users"] }); toast.success(user ? "Akun berhasil diperbarui." : "Akun baru berhasil dibuat."); onClose(); },
     onError: (e) => setError(errorMessage(e)),
   });
@@ -123,13 +109,14 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
     if (!fullName.trim()) return setError("Mohon isi nama lengkap.");
     if (!user && password.length < 4) return setError("Kata sandi minimal 4 karakter.");
     if (user && password && password.length < 4) return setError("Kata sandi minimal 4 karakter.");
+    if (!roleId && (!user || active)) return setError("Mohon pilih peran untuk akun ini.");
     save.mutate();
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" data-testid="user-dialog">
-        <DialogHeader><DialogTitle className="text-xl">{user ? "Ubah Akun" : "Tambah Akun Petugas"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="text-xl">{user ? "Ubah Akun" : "Tambah Akun Baru"}</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-4">
           <Field label="Nama Pengguna" hint="(untuk masuk, tanpa spasi)">
             <Input className={inputCls} value={username} autoCapitalize="none" onChange={(e) => setUsername(e.target.value)} data-testid="user-username-input" />
@@ -138,8 +125,8 @@ function UserDialog({ user, onClose }: { user: User | null; onClose: () => void 
           <Field label={user ? "Kata Sandi Baru" : "Kata Sandi"} hint={user ? "(kosongkan jika tidak diganti)" : undefined}>
             <Input className={inputCls} type="text" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="user-password-input" />
           </Field>
-          <Field label="Hak Akses">
-            <NativeSelect testid="user-role-select" value={role} onChange={(v) => setRole(v as Role)} options={[{ value: "petugas", label: "Petugas" }, { value: "admin", label: "Admin" }]} />
+          <Field label="Peran / Hak Akses">
+            <NativeSelect testid="user-role-select" value={roleId} onChange={setRoleId} placeholder="-- Pilih peran --" options={(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
           </Field>
           {user && (
             <Field label="Status Akun">
@@ -173,10 +160,10 @@ function UserManager() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold">Daftar Pengguna</h2>
-          <p className="text-base text-[#40594B]">Tambah dan kelola akun Admin dan Petugas.</p>
+          <p className="text-base text-[#40594B]">Tambah dan kelola akun, lalu pilih perannya.</p>
         </div>
         <Button className={btnPrimary} onClick={() => setDialog({ user: null })} data-testid="user-add-button">
-          <UserPlus className="size-5" /> Tambah Akun Petugas
+          <UserPlus className="size-5" /> Tambah Akun
         </Button>
       </div>
       <div className="flex flex-col gap-2" data-testid="user-list">
@@ -190,7 +177,7 @@ function UserManager() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[#E8F5E9] px-3 py-1 text-sm font-semibold text-[#1B5E3C]">{ROLE_LABEL[u.role]}</span>
+              <span className="rounded-full bg-[#E8F5E9] px-3 py-1 text-sm font-semibold text-[#1B5E3C]">{u.role_name}</span>
               <span className={cn("rounded-full px-3 py-1 text-sm font-semibold", u.active ? "bg-[#DCFCE7] text-[#166534]" : "bg-[#FEE2E2] text-[#991B1B]")}>{u.active ? "Aktif" : "Nonaktif"}</span>
               <Button className={`${btnSecondary} h-11 px-4`} onClick={() => setDialog({ user: u })} data-testid={`user-edit-${u.id}`}>
                 <Pencil className="size-4" /> Ubah
@@ -217,23 +204,158 @@ function UserManager() {
   );
 }
 
+export const MODULE_INFO: { key: Module; label: string; max: number }[] = [
+  { key: "barang", label: "Barang & Stok (masuk, keluar, stok, riwayat)", max: 3 },
+  { key: "sumbangan", label: "Sumbangan", max: 3 },
+  { key: "inventaris", label: "Inventaris Panti", max: 3 },
+  { key: "oma", label: "Data Oma", max: 3 },
+  { key: "pengurus", label: "Data Pengurus", max: 3 },
+  { key: "karyawan", label: "Data Karyawan", max: 3 },
+  { key: "laporan", label: "Laporan (cetak & unduh)", max: 1 },
+];
+const LEVELS = ["Tidak ada", "Lihat saja", "Boleh mengisi", "Ubah & hapus"];
+const levelLabel = (m: { max: number }, l: number) => (m.max === 1 && l === 1 ? "Lihat & unduh" : LEVELS[l]);
+
+function RoleDialog({ role, onClose }: { role: RoleOut | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(role?.name ?? "");
+  const [perms, setPerms] = useState<Perms>(role?.perms ?? {});
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: (b: RoleIn) => (role ? apiPut<RoleOut>(`/roles/${role.id}`, b) : apiPost<RoleOut>("/roles", b)),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["roles"] });
+      qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+      toast.success(`Peran "${r.name}" berhasil disimpan.`);
+      onClose();
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
+  const locked = !!role?.is_ketua;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-3xl" data-testid="role-dialog">
+        <DialogHeader><DialogTitle className="text-xl">{role ? "Ubah Peran" : "Tambah Peran Baru"}</DialogTitle></DialogHeader>
+        <div className="flex flex-col gap-4">
+          <Field label="Nama Peran"><Input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Admin Dapur" data-testid="role-name-input" /></Field>
+          {locked ? (
+            <p className="rounded-xl bg-[#E8F5E9] px-4 py-3 text-base font-semibold text-[#1B5E3C]">Ketua selalu memiliki akses penuh ke semua menu, termasuk mengatur akun dan peran.</p>
+          ) : (
+            <div className="flex flex-col gap-3" data-testid="role-perms">
+              <p className="text-base font-semibold">Centang akses untuk setiap menu:</p>
+              {MODULE_INFO.map((m) => (
+                <div key={m.key} className="rounded-xl border border-[#E3EBE6] p-3" data-testid={`role-perm-${m.key}`}>
+                  <p className="mb-2 text-base font-bold">{m.label}</p>
+                  <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                    {Array.from({ length: m.max + 1 }, (_, l) => l).map((l) => {
+                      const active = (perms[m.key] ?? 0) === l;
+                      return (
+                        <button key={l} type="button" onClick={() => setPerms({ ...perms, [m.key]: l })} aria-pressed={active}
+                          data-testid={`role-perm-${m.key}-${l}`}
+                          className={cn("min-h-12 rounded-xl border-2 px-3 text-base font-semibold transition-colors duration-150",
+                            active ? (l === 0 ? "border-[#9FB3A7] bg-[#E9EFEA] text-[#14261C]" : "border-[#2E7D5B] bg-[#E8F5E9] text-[#1B5E3C]") : "border-[#D8E2DC] bg-white hover:border-[#2E7D5B]")}>
+                          {levelLabel(m, l)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <p className="text-sm text-[#4A6154]">"Boleh mengisi" sudah termasuk melihat. "Ubah & hapus" sudah termasuk mengisi, serta mengatur kategori/formulir menu tersebut.</p>
+            </div>
+          )}
+          {error && <p className={errBox} data-testid="role-error">{error}</p>}
+        </div>
+        <DialogFooter className="gap-3">
+          <Button className={btnSecondary} onClick={onClose} data-testid="role-cancel-button">Batal</Button>
+          <Button className={btnPrimary} disabled={save.isPending} data-testid="role-save-button"
+            onClick={() => (name.trim() ? save.mutate({ name: name.trim(), perms }) : setError("Mohon isi nama peran."))}>
+            Simpan Peran
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RoleManager() {
+  const qc = useQueryClient();
+  const roles = useQuery({ queryKey: ["roles"], queryFn: () => apiGet<RoleOut[]>("/roles") });
+  const [dialog, setDialog] = useState<{ role: RoleOut | null } | null>(null);
+  const [deleting, setDeleting] = useState<RoleOut | null>(null);
+  const remove = useMutation({
+    mutationFn: (r: RoleOut) => apiDelete(`/roles/${r.id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["roles"] }); setDeleting(null); toast.success("Peran berhasil dihapus."); },
+    onError: (e) => { setDeleting(null); toast.error(errorMessage(e)); },
+  });
+  return (
+    <Panel>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-bold">Peran & Hak Akses</h2>
+          <p className="text-base text-[#40594B]">Atur menu apa saja yang bisa dibuka setiap peran.</p>
+        </div>
+        <Button className={btnPrimary} onClick={() => setDialog({ role: null })} data-testid="role-add-button"><Plus className="size-5" /> Tambah Peran</Button>
+      </div>
+      <div className="flex flex-col gap-2" data-testid="role-list">
+        {(roles.data ?? []).map((r) => {
+          const granted = MODULE_INFO.filter((m) => (r.perms[m.key] ?? 0) > 0);
+          return (
+            <div key={r.id} className="flex flex-col gap-3 rounded-xl border border-[#E3EBE6] p-4 sm:flex-row sm:items-center" data-testid={`role-row-${r.id}`}>
+              <div className="flex-1">
+                <p className="flex items-center gap-2 text-base font-bold">{r.is_ketua && <ShieldCheck className="size-5 text-[#2E7D5B]" />}{r.name}</p>
+                <p className="text-sm text-[#4A6154]">{r.user_count} akun memakai peran ini</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {r.is_ketua ? <span className="rounded-full bg-[#E8F5E9] px-3 py-0.5 text-sm font-semibold text-[#1B5E3C]">Akses penuh</span>
+                    : granted.length === 0 ? <span className="text-sm text-[#5C7366]">Belum ada akses</span>
+                    : granted.map((m) => (
+                      <span key={m.key} className="rounded-full bg-[#E8F5E9] px-3 py-0.5 text-sm font-semibold text-[#1B5E3C]">
+                        {m.label.split(" (")[0]}: {levelLabel(m, r.perms[m.key] ?? 0)}
+                      </span>
+                    ))}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button className={`${btnSecondary} h-11 px-4`} onClick={() => setDialog({ role: r })} data-testid={`role-edit-${r.id}`}><Pencil className="size-4" /> Ubah</Button>
+                {!r.is_ketua && r.user_count === 0 && (
+                  <Button className="h-11 rounded-xl border border-[#F3B4B4] bg-white px-4 text-base font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]" onClick={() => setDeleting(r)} data-testid={`role-delete-${r.id}`}>
+                    <Trash2 className="size-4" /> Hapus
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {dialog && <RoleDialog role={dialog.role} onClose={() => setDialog(null)} />}
+      <ConfirmDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)} title="Hapus peran ini?"
+        description={`Peran "${deleting?.name ?? ""}" akan dihapus.`} onConfirm={() => deleting && remove.mutate(deleting)} pending={remove.isPending} />
+    </Panel>
+  );
+}
+
 const SECTIONS = [
-  { key: "kategori", label: "Kategori Barang" },
-  { key: "keterangan", label: "Keterangan Barang Keluar" },
-  { key: "satuan", label: "Satuan Barang" },
-  { key: "pengguna", label: "Pengguna" },
+  { key: "kategori", label: "Kategori Barang", ketua: false },
+  { key: "keterangan", label: "Keterangan Barang Keluar", ketua: false },
+  { key: "satuan", label: "Satuan Barang", ketua: false },
+  { key: "peran", label: "Peran & Akses", ketua: true },
+  { key: "pengguna", label: "Pengguna", ketua: true },
 ] as const;
 
 export default function Pengaturan() {
-  const [section, setSection] = useState<(typeof SECTIONS)[number]["key"]>("kategori");
+  const user = useUser();
+  const sections = SECTIONS.filter((s) => (s.ketua ? user.is_ketua : can(user, "barang", 3)));
+  const [picked, setPicked] = useState<(typeof SECTIONS)[number]["key"] | null>(null);
+  const section = picked && sections.some((s) => s.key === picked) ? picked : sections[0]?.key;
   return (
-    <AdminOnly>
-      <PageHeader title="Pengaturan" subtitle="Atur pilihan yang muncul di formulir dan kelola akun pengguna." />
-      <div className="mb-5 grid grid-cols-2 gap-2 xl:grid-cols-4" data-testid="settings-tabs">
-        {SECTIONS.map((s) => (
+    <Restricted allowed={sections.length > 0}>
+      <PageHeader title="Pengaturan" subtitle="Atur pilihan formulir, peran, dan akun pengguna." />
+      <div className="mb-5 grid grid-cols-2 gap-2 xl:grid-cols-5" data-testid="settings-tabs">
+        {sections.map((s) => (
           <button
             key={s.key}
-            onClick={() => setSection(s.key)}
+            onClick={() => setPicked(s.key)}
             data-testid={`settings-tab-${s.key}`}
             className={cn(
               "min-h-14 rounded-xl border-2 px-3 text-base font-bold transition-colors duration-150",
@@ -247,7 +369,8 @@ export default function Pengaturan() {
       {section === "kategori" && <OptionManager kind="categories" label="Kategori" help="Kategori aktif muncul di formulir Barang Masuk." />}
       {section === "keterangan" && <OptionManager kind="reasons" label="Keterangan" help="Keterangan aktif muncul sebagai pilihan di formulir Barang Keluar." />}
       {section === "satuan" && <OptionManager kind="units" label="Satuan" help="Satuan aktif muncul di formulir Barang Masuk." />}
+      {section === "peran" && <RoleManager />}
       {section === "pengguna" && <UserManager />}
-    </AdminOnly>
+    </Restricted>
   );
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { HeartHandshake, Inbox } from "lucide-react";
+import { HeartHandshake, Inbox, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -140,5 +140,16 @@ export function ConfirmDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function Restricted({ allowed, children }: { allowed: boolean; children: ReactNode }) {
+  if (allowed) return <>{children}</>;
+  return (
+    <Panel className="flex flex-col items-center gap-3 py-10 text-center" data-testid="no-access-message">
+      <Lock className="size-10 text-[#5C7366]" />
+      <p className="text-xl font-bold">Anda belum memiliki akses ke halaman ini</p>
+      <p className="text-base text-[#40594B]">Silakan hubungi Ketua jika Anda memerlukan akses.</p>
+    </Panel>
   );
 }

@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  ConfirmDialog, EmptyState, Field, NativeSelect, PageHeader, Panel, StatusBadge, btnPrimary, btnSecondary, inputCls,
+  ConfirmDialog, EmptyState, Field, NativeSelect, PageHeader, Panel, Restricted, StatusBadge, btnPrimary, btnSecondary, inputCls,
 } from "@/components/common";
 import { apiDelete, apiPut } from "@/lib/api";
 import { errorMessage, formatDateTime, formatQty, parseQty } from "@/lib/format";
-import { refreshRecords, useItems, useOptions, useUser } from "@/lib/queries";
+import { can, refreshRecords, useItems, useOptions, useUser } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type { Item, ItemUpdate, StockStatus } from "@/lib/types";
 
@@ -87,7 +87,7 @@ function EditItemDialog({ item, onClose }: { item: Item; onClose: () => void }) 
 
 export default function Stok() {
   const user = useUser();
-  const items = useItems();
+  const items = useItems(can(user, "barang"));
   const cats = useOptions("categories", true);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
@@ -109,7 +109,7 @@ export default function Stok() {
   ];
 
   return (
-    <div>
+    <Restricted allowed={can(user, "barang")}>
       <PageHeader title="Stok Barang" subtitle="Daftar semua barang yang ada di Karya Kasih Jakarta." />
       <Panel className="mb-5 flex flex-col gap-4">
         <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
@@ -152,13 +152,13 @@ export default function Stok() {
               </p>
               <StatusBadge status={i.status} testid={`stock-item-status-${i.id}`} />
             </div>
-            {user.role === "admin" && (
+            {can(user, "barang", 3) && (
               <Button className={btnSecondary} onClick={() => setEditing(i)} data-testid={`stock-item-edit-${i.id}`}>Ubah</Button>
             )}
           </div>
         ))}
       </div>
       {editing && <EditItemDialog item={editing} onClose={() => setEditing(null)} />}
-    </div>
+    </Restricted>
   );
 }

@@ -5,12 +5,12 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, Field, PageHeader, Panel, btnPrimary, inputCls } from "@/components/common";
+import { EmptyState, Field, Restricted, PageHeader, Panel, btnPrimary, inputCls } from "@/components/common";
 import ItemPicker from "@/components/ItemPicker";
 import { OutgoingRow } from "@/components/RecordRows";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatQty, parseQty } from "@/lib/format";
-import { refreshRecords, useItems, useOptions, useToday } from "@/lib/queries";
+import { can, refreshRecords, useItems, useOptions, useToday, useUser } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type { Item, OptionItem, Outgoing, OutgoingCreate } from "@/lib/types";
 
@@ -45,11 +45,12 @@ export function ReasonChips({ reasons, value, onChange }: { reasons: OptionItem[
 }
 
 export default function BarangKeluar() {
+  const user = useUser();
   const qc = useQueryClient();
   const today = useToday();
-  const items = useItems();
+  const items = useItems(can(user, "barang", 2));
   const reasons = useOptions("reasons");
-  const recent = useQuery({ queryKey: ["outgoing", "recent"], queryFn: () => apiGet<Outgoing[]>("/outgoing?limit=5") });
+  const recent = useQuery({ queryKey: ["outgoing", "recent"], queryFn: () => apiGet<Outgoing[]>("/outgoing?limit=5"), enabled: can(user, "barang", 2) });
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [qty, setQty] = useState("");
@@ -90,7 +91,7 @@ export default function BarangKeluar() {
   };
 
   return (
-    <div>
+    <Restricted allowed={can(user, "barang", 2)}>
       <PageHeader title="Barang Keluar" subtitle="Catat barang yang dikeluarkan atau digunakan oleh panti." />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel>
@@ -165,6 +166,6 @@ export default function BarangKeluar() {
           </div>
         </Panel>
       </div>
-    </div>
+    </Restricted>
   );
 }

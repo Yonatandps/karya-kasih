@@ -8,14 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  ConfirmDialog, EmptyState, Field, NativeSelect, PageHeader, Panel, btnPrimary, btnSecondary, inputCls,
+  ConfirmDialog, EmptyState, Field, NativeSelect, PageHeader, Panel, Restricted, btnPrimary, btnSecondary, inputCls,
 } from "@/components/common";
 import { DonationRow, IncomingRow, OutgoingRow } from "@/components/RecordRows";
 import { ReasonChips, isOther } from "@/pages/BarangKeluar";
 import { RupiahInput } from "@/pages/Sumbangan";
 import { apiDelete, apiGet, apiPut } from "@/lib/api";
 import { buildQuery, errorMessage, formatDate, formatDateTime, formatQty, formatRupiah, parseQty } from "@/lib/format";
-import { refreshRecords, useOptions, useUser } from "@/lib/queries";
+import { can, refreshRecords, useOptions, useUser } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type { Donation, DonationCreate, Incoming, IncomingUpdate, Outgoing, OutgoingUpdate } from "@/lib/types";
 
@@ -160,11 +160,12 @@ function EditDialog({ rec, onClose }: { rec: Rec; onClose: () => void }) {
 
 export default function Riwayat() {
   const user = useUser();
-  const isAdmin = user.role === "admin";
+  const tabs = TABS.filter((t) => can(user, t.key === "sumbangan" ? "sumbangan" : "barang"));
   const qc = useQueryClient();
   const cats = useOptions("categories", true);
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.some((t) => t.key === params.get("tab")) ? params.get("tab") : "masuk") as Tab;
+  const tab = (tabs.find((t) => t.key === params.get("tab")) ?? tabs[0] ?? TABS[0]).key;
+  const canEdit = can(user, tab === "sumbangan" ? "sumbangan" : "barang", 3);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [q, setQ] = useState("");
@@ -178,6 +179,7 @@ export default function Riwayat() {
   const list = useQuery({
     queryKey: [queryKey, "history", qs],
     queryFn: () => apiGet<(Incoming | Outgoing | Donation)[]>(`${ENDPOINT[tab]}${qs}`),
+    enabled: tabs.length > 0,
   });
   const records: Rec[] = list.isError ? [] : (list.data ?? []).map((r) => ({ kind: tab, r }) as Rec);
 
@@ -192,7 +194,7 @@ export default function Riwayat() {
       <Button className={`${btnSecondary} h-11 px-4`} onClick={() => setDetail(rec)} data-testid={`record-detail-${rec.r.id}`}>
         <Eye className="size-5" /> Detail
       </Button>
-      {isAdmin && (
+      {canEdit && (
         <>
           <Button className={`${btnSecondary} h-11 px-4`} onClick={() => setEditing(rec)} data-testid={`record-edit-${rec.r.id}`}>
             <Pencil className="size-5" /> Ubah
@@ -208,10 +210,10 @@ export default function Riwayat() {
   const resetFilters = () => { setStart(""); setEnd(""); setQ(""); setCat(""); };
 
   return (
-    <div>
+    <Restricted allowed={tabs.length > 0}>
       <PageHeader title="Riwayat" subtitle="Semua catatan barang dan sumbangan." />
-      <div className="mb-5 grid gap-2 sm:grid-cols-3" data-testid="history-tabs">
-        {TABS.map((t) => (
+      <div className={cn("mb-5 grid gap-2", tabs.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")} data-testid="history-tabs">
+        {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => setParams({ tab: t.key })}
@@ -268,6 +270,6 @@ export default function Riwayat() {
         onConfirm={() => deleting && remove.mutate(deleting)}
         pending={remove.isPending}
       />
-    </div>
+    </Restricted>
   );
 }

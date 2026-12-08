@@ -1,14 +1,18 @@
 // Hand-written mirrors of backend/models/schemas.py — keep in sync with the Pydantic models.
 
-export type Role = "admin" | "petugas";
+export type Module = "barang" | "sumbangan" | "inventaris" | "oma" | "pengurus" | "karyawan" | "laporan";
+export type Perms = Partial<Record<Module, number>>;
 export type StockStatus = "cukup" | "menipis" | "habis";
-export type OptionKind = "categories" | "units" | "reasons";
+export type OptionKind = "categories" | "units" | "reasons" | "inv_categories" | "room_categories";
 
 export interface User {
   id: string;
   username: string;
   full_name: string;
-  role: Role;
+  role_id: string | null;
+  role_name: string;
+  is_ketua: boolean;
+  perms: Perms;
   active: boolean;
 }
 
@@ -31,13 +35,13 @@ export interface UserCreate {
   username: string;
   full_name: string;
   password: string;
-  role: Role;
+  role_id: string;
 }
 
 export interface UserUpdate {
   username?: string | null;
   full_name: string;
-  role: Role;
+  role_id: string | null;
   active: boolean;
   password?: string | null;
 }
@@ -166,6 +170,11 @@ export interface Dashboard {
   recent_outgoing: Outgoing[];
   recent_donations: Donation[];
   low_stock: Item[];
+  oma_count: number;
+  pengurus_count: number;
+  karyawan_count: number;
+  inventory_count: number;
+  room_count: number;
 }
 
 export type ReportKind = "masuk" | "keluar" | "stok" | "sumbangan";
@@ -176,4 +185,79 @@ export interface Report {
   headers: string[];
   rows: string[][];
   summary: string;
+}
+
+// ---------- Peran & akses ----------
+export interface RoleIn {
+  name: string;
+  perms: Perms;
+}
+
+export interface RoleOut {
+  id: string;
+  name: string;
+  is_ketua: boolean;
+  perms: Perms;
+  user_count: number;
+}
+
+// ---------- Formulir dinamis ----------
+export type FieldType = "teks" | "catatan" | "tanggal" | "angka" | "telepon" | "pilihan";
+export type Entity = "oma" | "pengurus" | "karyawan" | "inventaris";
+
+export interface FieldDefIn {
+  label: string;
+  type: FieldType;
+  options: string[];
+  required: boolean;
+}
+
+export interface FieldDef extends FieldDefIn {
+  id: string;
+  entity: Entity;
+  locked: boolean;
+  order: number;
+}
+
+export interface PersonIn {
+  values: Record<string, string>;
+}
+
+export interface Person {
+  id: string;
+  entity: Entity;
+  values: Record<string, string>;
+  created_by_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// ---------- Inventaris ----------
+export interface RoomIn {
+  name: string;
+  category_id: string;
+  note: string;
+  active: boolean;
+}
+
+export interface Room extends RoomIn {
+  id: string;
+  category_name: string;
+  item_count: number;
+  total_quantity: number;
+}
+
+export interface InventoryIn {
+  room_id: string;
+  category_id: string;
+  quantity: number;
+  values: Record<string, string>;
+}
+
+export interface InventoryItem extends InventoryIn {
+  id: string;
+  room_name: string;
+  category_name: string;
+  created_by_name: string;
+  updated_at: string;
 }

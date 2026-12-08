@@ -12,6 +12,8 @@ import Laporan from "@/pages/Laporan";
 import Pengaturan from "@/pages/Pengaturan";
 import MenuLainnya from "@/pages/MenuLainnya";
 import AkunSaya from "@/pages/AkunSaya";
+import DataOrang from "@/pages/DataOrang";
+import Inventaris from "@/pages/Inventaris";
 
 export default function App() {
   return (
@@ -27,6 +29,10 @@ export default function App() {
           <Route path="/riwayat" element={<Riwayat />} />
           <Route path="/laporan" element={<Laporan />} />
           <Route path="/pengaturan" element={<Pengaturan />} />
+          <Route path="/inventaris" element={<Inventaris />} />
+          <Route path="/data-oma" element={<DataOrang key="oma" entity="oma" title="Data Oma" singular="Oma" />} />
+          <Route path="/data-pengurus" element={<DataOrang key="pengurus" entity="pengurus" title="Data Pengurus" singular="Pengurus" />} />
+          <Route path="/data-karyawan" element={<DataOrang key="karyawan" entity="karyawan" title="Data Karyawan" singular="Karyawan" />} />
           <Route path="/akun" element={<AkunSaya />} />
           <Route path="/menu" element={<MenuLainnya />} />
         </Route>

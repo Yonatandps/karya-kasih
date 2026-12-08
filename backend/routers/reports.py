@@ -13,7 +13,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from lib.auth import admin_user
+from lib.auth import ensure_level, require
 from lib.db import db
 from lib.helpers import (fmt_date, fmt_qty, fmt_rupiah, item_map, option_map, record_filter,
                          to_item_out, today)
@@ -88,7 +88,8 @@ async def build_report(kind: str, start: Optional[str], end: Optional[str]) -> R
 
 @router.get("/reports/{kind}", response_model=ReportOut)
 async def report_preview(kind: Kind, start: Optional[str] = None, end: Optional[str] = None,
-                         _: dict = Depends(admin_user)):
+                         user: dict = Depends(require("laporan", 1))):
+    ensure_level(user, "sumbangan" if kind == "sumbangan" else "barang", 1)
     return await build_report(kind, start, end)
 
 
@@ -150,7 +151,8 @@ def _xlsx(rep: ReportOut) -> bytes:
 
 @router.get("/reports/{kind}/download")
 async def report_download(kind: Kind, format: Literal["pdf", "xlsx"] = "pdf", start: Optional[str] = None,
-                          end: Optional[str] = None, _: dict = Depends(admin_user)):
+                          end: Optional[str] = None, user: dict = Depends(require("laporan", 1))):
+    ensure_level(user, "sumbangan" if kind == "sumbangan" else "barang", 1)
     rep = await build_report(kind, start, end)
     filename = f"laporan-{kind}-{today()}.{format}"
     if format == "pdf":

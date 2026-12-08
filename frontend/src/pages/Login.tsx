@@ -91,7 +91,7 @@ export default function Login() {
             {login.isPending ? "Sedang masuk..." : "Masuk"}
           </Button>
         </form>
-        <p className="mt-6 text-center text-sm text-[#4A6154]">Lupa kata sandi? Silakan hubungi Admin panti.</p>
+        <p className="mt-6 text-center text-sm text-[#4A6154]">Lupa kata sandi? Silakan hubungi Ketua panti.</p>
       </div>
     </div>
   );

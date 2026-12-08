@@ -5,11 +5,11 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, Field, PageHeader, Panel, btnPrimary, btnSecondary, inputCls } from "@/components/common";
+import { EmptyState, Field, Restricted, PageHeader, Panel, btnPrimary, btnSecondary, inputCls } from "@/components/common";
 import { DonationRow } from "@/components/RecordRows";
 import { apiGet, apiPost } from "@/lib/api";
 import { buildQuery, digitsOnly, errorMessage, formatRupiah, formatThousands } from "@/lib/format";
-import { refreshRecords, useToday } from "@/lib/queries";
+import { can, refreshRecords, useToday, useUser } from "@/lib/queries";
 import type { Donation, DonationCreate, DonationSummary } from "@/lib/types";
 
 export function RupiahInput({ value, onChange, testid }: { value: string; onChange: (digits: string) => void; testid: string }) {
@@ -29,6 +29,8 @@ export function RupiahInput({ value, onChange, testid }: { value: string; onChan
 }
 
 export default function Sumbangan() {
+  const user = useUser();
+  const canAdd = can(user, "sumbangan", 2);
   const qc = useQueryClient();
   const today = useToday();
   const [donor, setDonor] = useState("");
@@ -39,10 +41,11 @@ export default function Sumbangan() {
   const [search, setSearch] = useState("");
   const [searchDate, setSearchDate] = useState("");
 
-  const summary = useQuery({ queryKey: ["donation-summary"], queryFn: () => apiGet<DonationSummary>("/donations/summary") });
+  const summary = useQuery({ queryKey: ["donation-summary"], queryFn: () => apiGet<DonationSummary>("/donations/summary"), enabled: can(user, "sumbangan") });
   const list = useQuery({
     queryKey: ["donations", search, searchDate],
     queryFn: () => apiGet<Donation[]>(`/donations${buildQuery({ q: search.trim(), start: searchDate, end: searchDate })}`),
+    enabled: can(user, "sumbangan"),
   });
 
   const save = useMutation({
@@ -71,7 +74,7 @@ export default function Sumbangan() {
   ];
 
   return (
-    <div>
+    <Restricted allowed={can(user, "sumbangan")}>
       <PageHeader title="Sumbangan Uang" subtitle="Catat sumbangan uang yang diterima Karya Kasih Jakarta." />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {cards.map((c) => (
@@ -84,8 +87,8 @@ export default function Sumbangan() {
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <Panel>
+      <div className={canAdd ? "grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid gap-6"}>
+        {canAdd && <Panel>
           <h2 className="mb-4 text-xl font-bold">Catat Sumbangan Baru</h2>
           <form onSubmit={submit} className="flex flex-col gap-5" data-testid="donation-form">
             <Field label="1. Nama Penyumbang" htmlFor="donor">
@@ -105,7 +108,7 @@ export default function Sumbangan() {
               {save.isPending ? "Menyimpan..." : "Simpan Sumbangan"}
             </Button>
           </form>
-        </Panel>
+        </Panel>}
 
         <Panel>
           <h2 className="mb-4 text-xl font-bold">Daftar Sumbangan</h2>
@@ -126,6 +129,6 @@ export default function Sumbangan() {
           </div>
         </Panel>
       </div>
-    </div>
+    </Restricted>
   );
 }

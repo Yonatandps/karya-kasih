@@ -5,7 +5,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from lib.auth import admin_user, current_user
+from lib.auth import require
 from lib.db import db
 from lib.helpers import (change_stock, get_item_or_404, item_map, new_id, now_utc, option_map,
                          record_filter, stock_error, to_incoming_out, to_item_out, to_outgoing_out)
@@ -26,14 +26,14 @@ async def _check_option(coll: str, option_id: str, label: str) -> dict:
 
 # ---------- Barang / stok ----------
 @router.get("/items", response_model=list[ItemOut])
-async def list_items(_: dict = Depends(current_user)):
+async def list_items(_: dict = Depends(require("barang", 1))):
     cats, units = await option_map("categories"), await option_map("units")
     docs = await db.items.find({}, {"_id": 0}).sort("name_lower", 1).to_list(5000)
     return [ItemOut(**to_item_out(d, cats, units)) for d in docs]
 
 
 @router.put("/items/{item_id}", response_model=ItemOut)
-async def update_item(item_id: str, body: ItemUpdate, _: dict = Depends(admin_user)):
+async def update_item(item_id: str, body: ItemUpdate, _: dict = Depends(require("barang", 3))):
     await get_item_or_404(item_id)
     name = body.name.strip()
     if await db.items.find_one({"name_lower": name.lower(), "id": {"$ne": item_id}}):
@@ -48,7 +48,7 @@ async def update_item(item_id: str, body: ItemUpdate, _: dict = Depends(admin_us
 
 
 @router.delete("/items/{item_id}")
-async def delete_item(item_id: str, _: dict = Depends(admin_user)):
+async def delete_item(item_id: str, _: dict = Depends(require("barang", 3))):
     await get_item_or_404(item_id)
     used = await db.incoming.count_documents({"item_id": item_id}) + await db.outgoing.count_documents({"item_id": item_id})
     if used:
@@ -60,7 +60,7 @@ async def delete_item(item_id: str, _: dict = Depends(admin_user)):
 # ---------- Barang masuk ----------
 @router.get("/incoming", response_model=list[IncomingOut])
 async def list_incoming(start: Optional[str] = None, end: Optional[str] = None, q: Optional[str] = None,
-                        category_id: Optional[str] = None, limit: int = 1000, _: dict = Depends(current_user)):
+                        category_id: Optional[str] = None, limit: int = 1000, _: dict = Depends(require("barang", 1))):
     flt = await record_filter(start, end, q, category_id)
     docs = await db.incoming.find(flt, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(limit)
     items, cats, units = await item_map(), await option_map("categories"), await option_map("units")
@@ -68,7 +68,7 @@ async def list_incoming(start: Optional[str] = None, end: Optional[str] = None, 
 
 
 @router.post("/incoming", response_model=IncomingOut)
-async def create_incoming(body: IncomingCreate, user: dict = Depends(current_user)):
+async def create_incoming(body: IncomingCreate, user: dict = Depends(require("barang", 2))):
     if body.item_id:
         item = await get_item_or_404(body.item_id)
     elif body.new_item:
@@ -96,7 +96,7 @@ async def create_incoming(body: IncomingCreate, user: dict = Depends(current_use
 
 
 @router.put("/incoming/{record_id}", response_model=IncomingOut)
-async def update_incoming(record_id: str, body: IncomingUpdate, _: dict = Depends(admin_user)):
+async def update_incoming(record_id: str, body: IncomingUpdate, _: dict = Depends(require("barang", 3))):
     rec = await db.incoming.find_one({"id": record_id}, {"_id": 0})
     if not rec:
         raise HTTPException(status_code=404, detail="Catatan tidak ditemukan.")
@@ -111,7 +111,7 @@ async def update_incoming(record_id: str, body: IncomingUpdate, _: dict = Depend
 
 
 @router.delete("/incoming/{record_id}")
-async def delete_incoming(record_id: str, _: dict = Depends(admin_user)):
+async def delete_incoming(record_id: str, _: dict = Depends(require("barang", 3))):
     rec = await db.incoming.find_one({"id": record_id}, {"_id": 0})
     if not rec:
         raise HTTPException(status_code=404, detail="Catatan tidak ditemukan.")
@@ -130,7 +130,7 @@ async def _validate_reason(reason_id: str, other_note: str) -> None:
 
 @router.get("/outgoing", response_model=list[OutgoingOut])
 async def list_outgoing(start: Optional[str] = None, end: Optional[str] = None, q: Optional[str] = None,
-                        category_id: Optional[str] = None, limit: int = 1000, _: dict = Depends(current_user)):
+                        category_id: Optional[str] = None, limit: int = 1000, _: dict = Depends(require("barang", 1))):
     flt = await record_filter(start, end, q, category_id)
     docs = await db.outgoing.find(flt, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(limit)
     items, cats, units, reasons = (await item_map(), await option_map("categories"),
@@ -139,7 +139,7 @@ async def list_outgoing(start: Optional[str] = None, end: Optional[str] = None, 
 
 
 @router.post("/outgoing", response_model=OutgoingOut)
-async def create_outgoing(body: OutgoingCreate, user: dict = Depends(current_user)):
+async def create_outgoing(body: OutgoingCreate, user: dict = Depends(require("barang", 2))):
     item = await get_item_or_404(body.item_id)
     await _validate_reason(body.reason_id, body.other_note)
     qty = round(body.quantity, 2)
@@ -159,7 +159,7 @@ async def create_outgoing(body: OutgoingCreate, user: dict = Depends(current_use
 
 
 @router.put("/outgoing/{record_id}", response_model=OutgoingOut)
-async def update_outgoing(record_id: str, body: OutgoingUpdate, _: dict = Depends(admin_user)):
+async def update_outgoing(record_id: str, body: OutgoingUpdate, _: dict = Depends(require("barang", 3))):
     rec = await db.outgoing.find_one({"id": record_id}, {"_id": 0})
     if not rec:
         raise HTTPException(status_code=404, detail="Catatan tidak ditemukan.")
@@ -176,7 +176,7 @@ async def update_outgoing(record_id: str, body: OutgoingUpdate, _: dict = Depend
 
 
 @router.delete("/outgoing/{record_id}")
-async def delete_outgoing(record_id: str, _: dict = Depends(admin_user)):
+async def delete_outgoing(record_id: str, _: dict = Depends(require("barang", 3))):
     rec = await db.outgoing.find_one({"id": record_id}, {"_id": 0})
     if not rec:
         raise HTTPException(status_code=404, detail="Catatan tidak ditemukan.")

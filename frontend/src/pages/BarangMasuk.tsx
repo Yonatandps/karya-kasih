@@ -4,21 +4,22 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, Field, NativeSelect, PageHeader, Panel, btnPrimary, inputCls } from "@/components/common";
+import { EmptyState, Field, Restricted, NativeSelect, PageHeader, Panel, btnPrimary, inputCls } from "@/components/common";
 import ItemPicker from "@/components/ItemPicker";
 import { IncomingRow } from "@/components/RecordRows";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatQty, parseQty } from "@/lib/format";
-import { refreshRecords, useItems, useOptions, useToday } from "@/lib/queries";
+import { can, refreshRecords, useItems, useOptions, useToday, useUser } from "@/lib/queries";
 import type { Incoming, IncomingCreate, Item } from "@/lib/types";
 
 export default function BarangMasuk() {
+  const user = useUser();
   const qc = useQueryClient();
   const today = useToday();
-  const items = useItems();
+  const items = useItems(can(user, "barang", 2));
   const cats = useOptions("categories");
   const units = useOptions("units");
-  const recent = useQuery({ queryKey: ["incoming", "recent"], queryFn: () => apiGet<Incoming[]>("/incoming?limit=5") });
+  const recent = useQuery({ queryKey: ["incoming", "recent"], queryFn: () => apiGet<Incoming[]>("/incoming?limit=5"), enabled: can(user, "barang", 2) });
 
   const [selected, setSelected] = useState<Item | null>(null);
   const [newName, setNewName] = useState<string | null>(null);
@@ -70,7 +71,7 @@ export default function BarangMasuk() {
   };
 
   return (
-    <div>
+    <Restricted allowed={can(user, "barang", 2)}>
       <PageHeader title="Barang Masuk" subtitle="Catat barang yang diterima oleh panti." />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel>
@@ -148,6 +149,6 @@ export default function BarangMasuk() {
           </div>
         </Panel>
       </div>
-    </div>
+    </Restricted>
   );
 }

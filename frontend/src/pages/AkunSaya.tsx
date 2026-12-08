@@ -82,7 +82,7 @@ export default function AkunSaya() {
             <div>
               <p className="text-xl font-bold" data-testid="account-fullname">{user.full_name}</p>
               <p className="text-base text-[#40594B]" data-testid="account-username">
-                Nama pengguna: {user.username} · {user.role === "admin" ? "Admin" : "Petugas"}
+                Nama pengguna: {user.username} · {user.role_name}
               </p>
             </div>
           </div>

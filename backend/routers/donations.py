@@ -4,7 +4,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from lib.auth import admin_user, current_user
+from lib.auth import current_user, level, require
 from lib.db import db
 from lib.helpers import (item_map, new_id, now_utc, option_map, to_donation_out, to_incoming_out,
                          to_item_out, to_outgoing_out, today)
@@ -25,7 +25,7 @@ def _month_filter() -> dict:
 
 @router.get("/donations", response_model=list[DonationOut])
 async def list_donations(start: Optional[str] = None, end: Optional[str] = None, q: Optional[str] = None,
-                         limit: int = 1000, _: dict = Depends(current_user)):
+                         limit: int = 1000, _: dict = Depends(require("sumbangan", 1))):
     flt: dict = {}
     if start or end:
         flt["date"] = {}
@@ -40,12 +40,12 @@ async def list_donations(start: Optional[str] = None, end: Optional[str] = None,
 
 
 @router.get("/donations/summary", response_model=DonationSummary)
-async def donation_summary(_: dict = Depends(current_user)):
+async def donation_summary(_: dict = Depends(require("sumbangan", 1))):
     return DonationSummary(today=await _sum({"date": today()}), month=await _sum(_month_filter()), total=await _sum({}))
 
 
 @router.post("/donations", response_model=DonationOut)
-async def create_donation(body: DonationCreate, user: dict = Depends(current_user)):
+async def create_donation(body: DonationCreate, user: dict = Depends(require("sumbangan", 2))):
     doc = {"id": new_id(), "donor_name": body.donor_name.strip(), "amount": body.amount, "date": body.date,
            "note": body.note.strip(), "created_by": user["id"], "created_by_name": user["full_name"],
            "created_at": now_utc()}
@@ -54,7 +54,7 @@ async def create_donation(body: DonationCreate, user: dict = Depends(current_use
 
 
 @router.put("/donations/{record_id}", response_model=DonationOut)
-async def update_donation(record_id: str, body: DonationCreate, _: dict = Depends(admin_user)):
+async def update_donation(record_id: str, body: DonationCreate, _: dict = Depends(require("sumbangan", 3))):
     rec = await db.donations.find_one({"id": record_id}, {"_id": 0})
     if not rec:
         raise HTTPException(status_code=404, detail="Catatan tidak ditemukan.")
@@ -65,7 +65,7 @@ async def update_donation(record_id: str, body: DonationCreate, _: dict = Depend
 
 
 @router.delete("/donations/{record_id}")
-async def delete_donation(record_id: str, _: dict = Depends(admin_user)):
+async def delete_donation(record_id: str, _: dict = Depends(require("sumbangan", 3))):
     res = await db.donations.delete_one({"id": record_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Catatan tidak ditemukan.")
@@ -73,23 +73,33 @@ async def delete_donation(record_id: str, _: dict = Depends(admin_user)):
 
 
 @router.get("/dashboard", response_model=DashboardOut)
-async def dashboard(_: dict = Depends(current_user)):
+async def dashboard(user: dict = Depends(current_user)):
     month = _month_filter()
+    can_barang, can_donasi = level(user, "barang") >= 1, level(user, "sumbangan") >= 1
     items, cats, units, reasons = (await item_map(), await option_map("categories"),
                                    await option_map("units"), await option_map("reasons"))
-    inc = await db.incoming.find({}, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(5)
-    out = await db.outgoing.find({}, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(5)
-    don = await db.donations.find({}, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(5)
-    all_items = [to_item_out(i, cats, units) for i in items.values()]
+    inc = await db.incoming.find({}, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(5) if can_barang else []
+    out = await db.outgoing.find({}, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(5) if can_barang else []
+    don = await db.donations.find({}, {"_id": 0}).sort([("date", -1), ("created_at", -1)]).to_list(5) if can_donasi else []
+    all_items = [to_item_out(i, cats, units) for i in items.values()] if can_barang else []
+
+    async def people(entity: str) -> int:
+        return await db.people.count_documents({"entity": entity}) if level(user, entity) >= 1 else 0
+    can_inv = level(user, "inventaris") >= 1
     low = sorted([i for i in all_items if i["status"] != "cukup"], key=lambda i: i["stock"])[:8]
     return DashboardOut(
         today=today(),
         item_types=sum(1 for i in all_items if i["stock"] > 0),
-        incoming_month=await db.incoming.count_documents(month),
-        outgoing_month=await db.outgoing.count_documents(month),
-        donation_month=await _sum(month),
+        incoming_month=await db.incoming.count_documents(month) if can_barang else 0,
+        outgoing_month=await db.outgoing.count_documents(month) if can_barang else 0,
+        donation_month=await _sum(month) if can_donasi else 0,
         recent_incoming=[to_incoming_out(d, items, cats, units) for d in inc],
         recent_outgoing=[to_outgoing_out(d, items, cats, units, reasons) for d in out],
         recent_donations=[to_donation_out(d) for d in don],
         low_stock=[ItemOut(**i) for i in low],
+        oma_count=await people("oma"),
+        pengurus_count=await people("pengurus"),
+        karyawan_count=await people("karyawan"),
+        inventory_count=await db.inventory.count_documents({}) if can_inv else 0,
+        room_count=await db.rooms.count_documents({"active": True}) if can_inv else 0,
     )

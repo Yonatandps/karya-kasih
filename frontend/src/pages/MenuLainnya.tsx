@@ -7,10 +7,10 @@ import { useUser } from "@/lib/queries";
 
 export default function MenuLainnya() {
   const user = useUser();
-  const items = NAV.filter((n) => !n.admin || user.role === "admin");
+  const items = NAV.filter((n) => n.show(user));
   return (
     <div>
-      <PageHeader title="Menu" subtitle={`Masuk sebagai ${user.full_name} (${user.role === "admin" ? "Admin" : "Petugas"})`} />
+      <PageHeader title="Menu" subtitle={`Masuk sebagai ${user.full_name} (${user.role_name})`} />
       <div className="flex flex-col gap-3" data-testid="more-menu">
         {items.map((n) => (
           <Link

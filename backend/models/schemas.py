@@ -6,7 +6,8 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
-Role = Literal["admin", "petugas"]
+FieldType = Literal["teks", "catatan", "tanggal", "angka", "telepon", "pilihan"]
+Entity = Literal["oma", "pengurus", "karyawan", "inventaris"]
 StockStatus = Literal["cukup", "menipis", "habis"]
 
 
@@ -20,7 +21,10 @@ class UserOut(BaseModel):
     id: str
     username: str
     full_name: str
-    role: Role
+    role_id: Optional[str] = None
+    role_name: str
+    is_ketua: bool
+    perms: dict[str, int]
     active: bool
 
 
@@ -43,13 +47,13 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=40)
     full_name: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=4, max_length=100)
-    role: Role = "petugas"
+    role_id: str
 
 
 class UserUpdate(BaseModel):
     username: Optional[str] = Field(default=None, max_length=40)
     full_name: str = Field(min_length=1, max_length=80)
-    role: Role
+    role_id: Optional[str] = None
     active: bool
     password: Optional[str] = None
 
@@ -198,6 +202,11 @@ class DashboardOut(BaseModel):
     recent_outgoing: list[OutgoingOut]
     recent_donations: list[DonationOut]
     low_stock: list[ItemOut]
+    oma_count: int = 0
+    pengurus_count: int = 0
+    karyawan_count: int = 0
+    inventory_count: int = 0
+    room_count: int = 0
 
 
 # ---------- Laporan ----------
@@ -207,3 +216,91 @@ class ReportOut(BaseModel):
     headers: list[str]
     rows: list[list[str]]
     summary: str
+
+
+# ---------- Peran & akses ----------
+class RoleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    perms: dict[str, int] = {}
+
+
+class RoleOut(BaseModel):
+    id: str
+    name: str
+    is_ketua: bool
+    perms: dict[str, int]
+    user_count: int
+
+
+# ---------- Formulir dinamis ----------
+class FieldDefIn(BaseModel):
+    label: str = Field(min_length=1, max_length=80)
+    type: FieldType = "teks"
+    options: list[str] = []
+    required: bool = False
+
+
+class FieldDefOut(BaseModel):
+    id: str
+    entity: Entity
+    label: str
+    type: FieldType
+    options: list[str]
+    required: bool
+    locked: bool
+    order: int
+
+
+class MoveIn(BaseModel):
+    direction: Literal["up", "down"]
+
+
+class PersonIn(BaseModel):
+    values: dict[str, str] = {}
+
+
+class PersonOut(BaseModel):
+    id: str
+    entity: Entity
+    values: dict[str, str]
+    created_by_name: str
+    created_at: datetime
+    updated_at: datetime
+
+
+# ---------- Inventaris ----------
+class RoomIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    category_id: str = ""
+    note: str = ""
+    active: bool = True
+
+
+class RoomOut(BaseModel):
+    id: str
+    name: str
+    category_id: str
+    category_name: str
+    note: str
+    active: bool
+    item_count: int
+    total_quantity: int
+
+
+class InventoryIn(BaseModel):
+    room_id: str
+    category_id: str
+    quantity: int = Field(ge=0)
+    values: dict[str, str] = {}
+
+
+class InventoryOut(BaseModel):
+    id: str
+    room_id: str
+    room_name: str
+    category_id: str
+    category_name: str
+    quantity: int
+    values: dict[str, str]
+    created_by_name: str
+    updated_at: datetime

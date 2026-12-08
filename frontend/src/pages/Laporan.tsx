@@ -4,11 +4,10 @@ import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AdminOnly } from "@/pages/Pengaturan";
-import { EmptyState, Field, PageHeader, Panel, btnPrimary, btnSecondary, inputCls } from "@/components/common";
+import { EmptyState, Field, PageHeader, Panel, Restricted, btnPrimary, btnSecondary, inputCls } from "@/components/common";
 import { apiGet } from "@/lib/api";
 import { buildQuery, firstOfMonth } from "@/lib/format";
-import { useToday } from "@/lib/queries";
+import { can, useToday, useUser } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type { Report, ReportKind } from "@/lib/types";
 
@@ -21,7 +20,9 @@ const KINDS: { key: ReportKind; label: string }[] = [
 
 function LaporanContent() {
   const today = useToday();
-  const [kind, setKind] = useState<ReportKind>("masuk");
+  const user = useUser();
+  const kinds = KINDS.filter((k) => can(user, k.key === "sumbangan" ? "sumbangan" : "barang"));
+  const [kind, setKind] = useState<ReportKind>(kinds[0]?.key ?? "masuk");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const s = start || firstOfMonth(today);
@@ -38,7 +39,7 @@ function LaporanContent() {
       <div className="print:hidden">
         <PageHeader title="Laporan" subtitle="Lihat, cetak, atau unduh laporan barang dan sumbangan." />
         <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="report-kind-tabs">
-          {KINDS.map((k) => (
+          {kinds.map((k) => (
             <button
               key={k.key}
               onClick={() => setKind(k.key)}
@@ -106,9 +107,10 @@ function LaporanContent() {
 }
 
 export default function Laporan() {
+  const user = useUser();
   return (
-    <AdminOnly>
+    <Restricted allowed={can(user, "laporan") && (can(user, "barang") || can(user, "sumbangan"))}>
       <LaporanContent />
-    </AdminOnly>
+    </Restricted>
   );
 }

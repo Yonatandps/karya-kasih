@@ -1,17 +1,20 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, HandCoins, Package, Plus } from "lucide-react";
+import { AlertTriangle, Armchair, ArrowDownToLine, ArrowUpFromLine, HandCoins, HeartPulse, IdCard, Package, Plus, Users } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatQty, formatRupiah } from "@/lib/format";
-import { useUser } from "@/lib/queries";
-import type { Dashboard } from "@/lib/types";
+import { can, useUser } from "@/lib/queries";
+import type { Dashboard, User } from "@/lib/types";
 import { EmptyState, Panel, StatusBadge } from "@/components/common";
 import { DonationRow, IncomingRow, OutgoingRow } from "@/components/RecordRows";
 
-const ACTIONS = [
-  { to: "/barang-masuk", label: "Tambah Barang Masuk", icon: ArrowDownToLine, testid: "quick-add-incoming-button" },
-  { to: "/barang-keluar", label: "Tambah Barang Keluar", icon: ArrowUpFromLine, testid: "quick-add-outgoing-button" },
-  { to: "/sumbangan", label: "Catat Sumbangan", icon: HandCoins, testid: "quick-add-donation-button" },
+const ACTIONS: { to: string; label: string; testid: string; ok: (u: User) => boolean }[] = [
+  { to: "/barang-masuk", label: "Tambah Barang Masuk", testid: "quick-add-incoming-button", ok: (u) => can(u, "barang", 2) },
+  { to: "/barang-keluar", label: "Tambah Barang Keluar", testid: "quick-add-outgoing-button", ok: (u) => can(u, "barang", 2) },
+  { to: "/sumbangan", label: "Catat Sumbangan", testid: "quick-add-donation-button", ok: (u) => can(u, "sumbangan", 2) },
+  { to: "/data-oma?tambah=1", label: "Tambah Data Oma", testid: "quick-add-oma-button", ok: (u) => can(u, "oma", 2) },
+  { to: "/inventaris?tambah=1", label: "Tambah Inventaris", testid: "quick-add-inventory-button", ok: (u) => can(u, "inventaris", 2) },
+  { to: "/data-karyawan?tambah=1", label: "Tambah Data Karyawan", testid: "quick-add-karyawan-button", ok: (u) => can(u, "karyawan", 2) },
 ];
 
 function Section({ title, link, children, testid }: { title: string; link: string; children: React.ReactNode; testid: string }) {
@@ -33,12 +36,24 @@ export default function Beranda() {
   const { data, isError } = useQuery({ queryKey: ["dashboard"], queryFn: () => apiGet<Dashboard>("/dashboard") });
   const d = isError ? undefined : data;
 
-  const cards = [
+  const allCards = [
     { label: "Jenis Barang Tersedia", value: d ? `${d.item_types}` : "–", icon: Package, cls: "bg-[#E8F5E9] text-[#1B5E3C]", testid: "stat-item-types" },
     { label: "Barang Masuk Bulan Ini", value: d ? `${d.incoming_month}` : "–", icon: ArrowDownToLine, cls: "bg-[#E8F5E9] text-[#1B5E3C]", testid: "stat-incoming-month" },
     { label: "Barang Keluar Bulan Ini", value: d ? `${d.outgoing_month}` : "–", icon: ArrowUpFromLine, cls: "bg-[#FEF3C7] text-[#92400E]", testid: "stat-outgoing-month" },
     { label: "Total Sumbangan Bulan Ini", value: d ? formatRupiah(d.donation_month) : "–", icon: HandCoins, cls: "bg-[#E0F2FE] text-[#075985]", testid: "stat-donation-month" },
+    { label: "Data Oma Tercatat", value: d ? `${d.oma_count}` : "–", icon: HeartPulse, cls: "bg-[#FCE7F3] text-[#9D174D]", testid: "stat-oma" },
+    { label: "Data Pengurus", value: d ? `${d.pengurus_count}` : "–", icon: Users, cls: "bg-[#E8F5E9] text-[#1B5E3C]", testid: "stat-pengurus" },
+    { label: "Data Karyawan", value: d ? `${d.karyawan_count}` : "–", icon: IdCard, cls: "bg-[#E8F5E9] text-[#1B5E3C]", testid: "stat-karyawan" },
+    { label: `Barang Inventaris (${d ? d.room_count : "–"} ruangan)`, value: d ? `${d.inventory_count}` : "–", icon: Armchair, cls: "bg-[#FEF3C7] text-[#92400E]", testid: "stat-inventory" },
   ];
+  const cardOk: Record<string, boolean> = {
+    "stat-item-types": can(user, "barang"), "stat-incoming-month": can(user, "barang"), "stat-outgoing-month": can(user, "barang"),
+    "stat-donation-month": can(user, "sumbangan"), "stat-oma": can(user, "oma"), "stat-pengurus": can(user, "pengurus"),
+    "stat-karyawan": can(user, "karyawan"), "stat-inventory": can(user, "inventaris"),
+  };
+  const cards = allCards.filter((c) => cardOk[c.testid]);
+  const actions = ACTIONS.filter((a) => a.ok(user));
+  const noAccess = cards.length === 0 && actions.length === 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -50,8 +65,15 @@ export default function Beranda() {
         <p className="mt-1 text-base text-[#4A6154]">Halo, {user.full_name}. Apa yang ingin Anda catat hari ini?</p>
       </div>
 
+      {noAccess && (
+        <Panel data-testid="dashboard-no-access">
+          <p className="text-lg font-bold">Akun Anda belum memiliki akses menu.</p>
+          <p className="text-base text-[#40594B]">Silakan hubungi Ketua untuk mengatur peran akun Anda.</p>
+        </Panel>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-3">
-        {ACTIONS.map((a) => (
+        {actions.map((a) => (
           <Link
             key={a.to}
             to={a.to}
@@ -100,17 +122,17 @@ export default function Beranda() {
         </Panel>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      {can(user, "barang") && <div className="grid gap-6 xl:grid-cols-2">
         <Section title="Barang Masuk Terbaru" link="/riwayat?tab=masuk" testid="recent-incoming">
           {d?.recent_incoming.length ? d.recent_incoming.map((r) => <IncomingRow key={r.id} r={r} />) : <EmptyState text="Belum ada barang masuk." />}
         </Section>
         <Section title="Barang Keluar Terbaru" link="/riwayat?tab=keluar" testid="recent-outgoing">
           {d?.recent_outgoing.length ? d.recent_outgoing.map((r) => <OutgoingRow key={r.id} r={r} />) : <EmptyState text="Belum ada barang keluar." />}
         </Section>
-      </div>
-      <Section title="Sumbangan Terbaru" link="/sumbangan" testid="recent-donations">
+      </div>}
+      {can(user, "sumbangan") && <Section title="Sumbangan Terbaru" link="/sumbangan" testid="recent-donations">
         {d?.recent_donations.length ? d.recent_donations.map((r) => <DonationRow key={r.id} r={r} />) : <EmptyState text="Belum ada sumbangan." />}
-      </Section>
+      </Section>}
     </div>
   );
 }
