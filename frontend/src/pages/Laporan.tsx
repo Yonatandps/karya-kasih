@@ -4,41 +4,70 @@ import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState, Field, PageHeader, Panel, Restricted, btnPrimary, btnSecondary, inputCls } from "@/components/common";
+import { EmptyState, Field, NativeSelect, PageHeader, Panel, Restricted, btnPrimary, btnSecondary, inputCls } from "@/components/common";
+import { useFields } from "@/components/DynamicFields";
 import { apiGet } from "@/lib/api";
 import { buildQuery, firstOfMonth } from "@/lib/format";
 import { can, useToday, useUser } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import type { Report, ReportKind } from "@/lib/types";
+import type { Module, Report, ReportKind, Room, User } from "@/lib/types";
 
-const KINDS: { key: ReportKind; label: string }[] = [
-  { key: "masuk", label: "Laporan Barang Masuk" },
-  { key: "keluar", label: "Laporan Barang Keluar" },
-  { key: "stok", label: "Laporan Stok Barang" },
-  { key: "sumbangan", label: "Laporan Sumbangan" },
+const KINDS: { key: ReportKind; label: string; module: Module }[] = [
+  { key: "masuk", label: "Laporan Barang Masuk", module: "barang" },
+  { key: "keluar", label: "Laporan Barang Keluar", module: "barang" },
+  { key: "stok", label: "Laporan Stok Barang", module: "barang" },
+  { key: "sumbangan", label: "Laporan Sumbangan", module: "sumbangan" },
+  { key: "oma", label: "Laporan Data Oma", module: "oma" },
+  { key: "inventaris", label: "Laporan Inventaris per Ruangan", module: "inventaris" },
 ];
+const DATED: ReportKind[] = ["masuk", "keluar", "sumbangan"];
+export const reportKindsFor = (u: User) => KINDS.filter((k) => can(u, k.module));
+
+function OmaStatusFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const fields = useFields("oma");
+  const status = fields.data?.find((f) => f.label.trim().toLowerCase() === "status" && f.type === "pilihan");
+  if (!status) return <p className="text-base text-[#40594B]">Laporan berisi seluruh data oma dengan semua isian formulirnya.</p>;
+  return (
+    <Field label="Status Oma">
+      <NativeSelect testid="report-oma-status-filter" value={value} onChange={onChange} placeholder="Semua status" options={status.options.map((o) => ({ value: o, label: o }))} />
+    </Field>
+  );
+}
+
+function RoomFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const rooms = useQuery({ queryKey: ["rooms", "report"], queryFn: () => apiGet<Room[]>("/rooms?include_inactive=true") });
+  return (
+    <Field label="Ruangan">
+      <NativeSelect testid="report-room-filter" value={value} onChange={onChange} placeholder="Semua ruangan" options={(rooms.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
+    </Field>
+  );
+}
 
 function LaporanContent() {
   const today = useToday();
   const user = useUser();
-  const kinds = KINDS.filter((k) => can(user, k.key === "sumbangan" ? "sumbangan" : "barang"));
+  const kinds = reportKindsFor(user);
   const [kind, setKind] = useState<ReportKind>(kinds[0]?.key ?? "masuk");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const s = start || firstOfMonth(today);
   const e = end || today;
-  const qs = kind === "stok" ? "" : buildQuery({ start: s, end: e });
+  const [status, setStatus] = useState("");
+  const [roomId, setRoomId] = useState("");
+  const params: Record<string, string | undefined> =
+    DATED.includes(kind) ? { start: s, end: e } : kind === "oma" ? { status } : kind === "inventaris" ? { room_id: roomId } : {};
+  const qs = buildQuery(params);
 
   const rep = useQuery({ queryKey: ["report", kind, qs], queryFn: () => apiGet<Report>(`/reports/${kind}${qs}`) });
   const data = rep.isError ? undefined : rep.data;
-  const dl = (format: "pdf" | "xlsx") => `/api/reports/${kind}/download${buildQuery({ format, ...(kind === "stok" ? {} : { start: s, end: e }) })}`;
+  const dl = (format: "pdf" | "xlsx") => `/api/reports/${kind}/download${buildQuery({ format, ...params })}`;
   const linkCls = "inline-flex items-center justify-center gap-2";
 
   return (
     <div>
       <div className="print:hidden">
-        <PageHeader title="Laporan" subtitle="Lihat, cetak, atau unduh laporan barang dan sumbangan." />
-        <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="report-kind-tabs">
+        <PageHeader title="Laporan" subtitle="Lihat, cetak, atau unduh laporan." />
+        <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="report-kind-tabs">
           {kinds.map((k) => (
             <button
               key={k.key}
@@ -54,7 +83,11 @@ function LaporanContent() {
           ))}
         </div>
         <Panel className="mb-5 flex flex-col gap-4">
-          {kind !== "stok" ? (
+          {kind === "oma" ? (
+            <OmaStatusFilter value={status} onChange={setStatus} />
+          ) : kind === "inventaris" ? (
+            <RoomFilter value={roomId} onChange={setRoomId} />
+          ) : DATED.includes(kind) ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Tanggal Mulai"><Input type="date" className={inputCls} value={s} onChange={(ev) => setStart(ev.target.value)} data-testid="report-start-date-input" /></Field>
               <Field label="Tanggal Akhir"><Input type="date" className={inputCls} value={e} onChange={(ev) => setEnd(ev.target.value)} data-testid="report-end-date-input" /></Field>
@@ -109,7 +142,7 @@ function LaporanContent() {
 export default function Laporan() {
   const user = useUser();
   return (
-    <Restricted allowed={can(user, "laporan") && (can(user, "barang") || can(user, "sumbangan"))}>
+    <Restricted allowed={can(user, "laporan") && reportKindsFor(user).length > 0}>
       <LaporanContent />
     </Restricted>
   );

@@ -26,7 +26,7 @@ OPTION_DEFAULTS = {
 
 DEFAULT_ROLES = [
     ("Ketua", True, {}),
-    ("Admin Data Oma & Karyawan", False, {"oma": 3, "pengurus": 3, "karyawan": 3}),
+    ("Admin Data Oma & Karyawan", False, {"oma": 3, "pengurus": 3, "karyawan": 3, "laporan": 1}),
     ("Admin Barang & Inventaris", False, {"barang": 3, "inventaris": 3, "laporan": 1}),
     ("Admin Donasi", False, {"sumbangan": 3, "laporan": 1}),
 ]
@@ -107,9 +107,20 @@ async def _migrate_users(ketua_id: str) -> None:
                                    "active": True, "password_hash": hash_password("admin123"), "created_at": now_utc()})
 
 
+async def _migrate_once() -> None:
+    # v1: data-report feature — give the default "Admin Data Oma & Karyawan" role Laporan access once.
+    if not await db.meta.find_one({"key": "laporan_oma_v1"}):
+        await db.roles.update_one({"name": "Admin Data Oma & Karyawan", "perms.laporan": {"$in": [0, None]}},
+                                  {"$set": {"perms.laporan": 1}})
+        await db.roles.update_one({"name": "Admin Data Oma & Karyawan", "perms.laporan": {"$exists": False}},
+                                  {"$set": {"perms.laporan": 1}})
+        await db.meta.insert_one({"key": "laporan_oma_v1", "created_at": now_utc()})
+
+
 async def bootstrap() -> None:
     await _seed_options()
     ketua_id = await _seed_roles()
     await _seed_fields()
     await _seed_rooms()
     await _migrate_users(ketua_id)
+    await _migrate_once()

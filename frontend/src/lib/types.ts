@@ -177,7 +177,7 @@ export interface Dashboard {
   room_count: number;
 }
 
-export type ReportKind = "masuk" | "keluar" | "stok" | "sumbangan";
+export type ReportKind = "masuk" | "keluar" | "stok" | "sumbangan" | "oma" | "inventaris";
 
 export interface Report {
   title: string;

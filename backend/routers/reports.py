@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
@@ -15,16 +16,71 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 from lib.auth import ensure_level, require
 from lib.db import db
+from lib.fields import field_defs
 from lib.helpers import (fmt_date, fmt_qty, fmt_rupiah, item_map, option_map, record_filter,
                          to_item_out, today)
 from models.schemas import ReportOut
 
 router = APIRouter()
-Kind = Literal["masuk", "keluar", "stok", "sumbangan"]
+Kind = Literal["masuk", "keluar", "stok", "sumbangan", "oma", "inventaris"]
+KIND_MODULE = {"masuk": "barang", "keluar": "barang", "stok": "barang", "sumbangan": "sumbangan",
+               "oma": "oma", "inventaris": "inventaris"}
 STATUS_LABEL = {"cukup": "Cukup", "menipis": "Menipis", "habis": "Habis"}
 
 
-async def build_report(kind: str, start: Optional[str], end: Optional[str]) -> ReportOut:
+def _cell(d: dict, v: str) -> str:
+    return fmt_date(v) if v and d["type"] == "tanggal" else (v or "-")
+
+
+async def oma_report(status: Optional[str]) -> ReportOut:
+    defs = await field_defs("oma")
+    title_id = next((d["id"] for d in defs if d.get("locked")), defs[0]["id"] if defs else "")
+    status_def = next((d for d in defs if d["label"].strip().lower() == "status"), None)
+    docs = await db.people.find({"entity": "oma"}, {"_id": 0}).to_list(10000)
+    if status and status_def:
+        docs = [d for d in docs if d.get("values", {}).get(status_def["id"]) == status]
+    docs.sort(key=lambda d: str(d.get("values", {}).get(title_id, "")).lower())
+    rows = [[str(n)] + [_cell(f, p.get("values", {}).get(f["id"], "")) for f in defs] for n, p in enumerate(docs, 1)]
+    summary = f"{len(docs)} data oma."
+    if status_def and not status:
+        counts = {o: sum(1 for p in docs if p.get("values", {}).get(status_def["id"]) == o) for o in status_def["options"]}
+        summary += " " + ", ".join(f"{k}: {v}" for k, v in counts.items()) + "."
+    return ReportOut(title="Laporan Data Oma", period=(f"Status: {status}" if status else "Semua status") + f" · per {fmt_date(today())}",
+                     headers=["No"] + [f["label"] for f in defs], rows=rows, summary=summary)
+
+
+async def inventory_report(room_id: Optional[str]) -> ReportOut:
+    defs = await field_defs("inventaris")
+    title_def = next((d for d in defs if d.get("locked")), defs[0] if defs else None)
+    extra = [d for d in defs if d is not title_def]
+    rooms, cats = await option_map("rooms"), await option_map("inv_categories")
+    docs = await db.inventory.find({"room_id": room_id} if room_id else {}, {"_id": 0}).to_list(10000)
+    tid = title_def["id"] if title_def else ""
+    docs.sort(key=lambda d: (rooms.get(d["room_id"], "").lower(), str(d.get("values", {}).get(tid, "")).lower()))
+    rows = [[str(n), rooms.get(d["room_id"], "-"), d.get("values", {}).get(tid, "-") or "-", cats.get(d["category_id"], "-"),
+             str(d["quantity"])] + [_cell(f, d.get("values", {}).get(f["id"], "")) for f in extra]
+            for n, d in enumerate(docs, 1)]
+    per_room: dict[str, list[int]] = {}
+    for d in docs:
+        r = per_room.setdefault(rooms.get(d["room_id"], "-"), [0, 0])
+        r[0] += 1
+        r[1] += d["quantity"]
+    summary = f"{len(docs)} barang inventaris, total {sum(d['quantity'] for d in docs)} buah."
+    if not room_id and per_room:
+        summary += " " + "; ".join(f"{k}: {v[0]} barang ({v[1]} buah)" for k, v in per_room.items()) + "."
+    return ReportOut(title="Laporan Inventaris" + (f" — {rooms.get(room_id, '')}" if room_id else " per Ruangan"),
+                     period=("Semua ruangan" if not room_id else "1 ruangan") + f" · per {fmt_date(today())}",
+                     headers=["No", "Ruangan", title_def["label"] if title_def else "Nama Barang", "Kategori", "Jumlah"]
+                     + [f["label"] for f in extra],
+                     rows=rows, summary=summary)
+
+
+async def build_report(kind: str, start: Optional[str], end: Optional[str], room_id: Optional[str] = None,
+                       status: Optional[str] = None) -> ReportOut:
+    if kind == "oma":
+        return await oma_report(status)
+    if kind == "inventaris":
+        return await inventory_report(room_id)
     if start and end:
         period = f"{fmt_date(start)} s.d. {fmt_date(end)}"
     elif start:
@@ -88,9 +144,10 @@ async def build_report(kind: str, start: Optional[str], end: Optional[str]) -> R
 
 @router.get("/reports/{kind}", response_model=ReportOut)
 async def report_preview(kind: Kind, start: Optional[str] = None, end: Optional[str] = None,
+                         room_id: Optional[str] = None, status: Optional[str] = None,
                          user: dict = Depends(require("laporan", 1))):
-    ensure_level(user, "sumbangan" if kind == "sumbangan" else "barang", 1)
-    return await build_report(kind, start, end)
+    ensure_level(user, KIND_MODULE[kind], 1)
+    return await build_report(kind, start, end, room_id, status)
 
 
 def _pdf(rep: ReportOut) -> bytes:
@@ -143,7 +200,7 @@ def _xlsx(rep: ReportOut) -> bytes:
         c.alignment = Alignment(vertical="center")
     for idx, h in enumerate(rep.headers):
         longest = max([len(h)] + [len(r[idx]) for r in rep.rows]) if rep.rows else len(h)
-        ws.column_dimensions[chr(65 + idx)].width = min(max(8, longest + 2), 50)
+        ws.column_dimensions[get_column_letter(idx + 1)].width = min(max(8, longest + 2), 50)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -151,9 +208,10 @@ def _xlsx(rep: ReportOut) -> bytes:
 
 @router.get("/reports/{kind}/download")
 async def report_download(kind: Kind, format: Literal["pdf", "xlsx"] = "pdf", start: Optional[str] = None,
-                          end: Optional[str] = None, user: dict = Depends(require("laporan", 1))):
-    ensure_level(user, "sumbangan" if kind == "sumbangan" else "barang", 1)
-    rep = await build_report(kind, start, end)
+                          end: Optional[str] = None, room_id: Optional[str] = None, status: Optional[str] = None,
+                          user: dict = Depends(require("laporan", 1))):
+    ensure_level(user, KIND_MODULE[kind], 1)
+    rep = await build_report(kind, start, end, room_id, status)
     filename = f"laporan-{kind}-{today()}.{format}"
     if format == "pdf":
         data, media = _pdf(rep), "application/pdf"

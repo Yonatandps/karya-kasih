@@ -8,6 +8,7 @@ Inventory + money-donation logbook for a nursing home. All UI in Bahasa Indonesi
 - Ketua role (is_ketua) = full access, only role that manages users (/api/users) and roles (/api/roles). Must keep >=1 active Ketua. Perms re-read from DB on every request (lib/auth.py enrich_user, require(module, lvl), ketua_user).
 - Default roles: Ketua; Admin Data Oma & Karyawan (oma/pengurus/karyawan 3); Admin Barang & Inventaris (barang 3, inventaris 3, laporan 1); Admin Donasi (sumbangan 3, laporan 1). Ketua can create custom roles.
 - Startup bootstrap (lib/bootstrap.py, runs every boot incl. production, idempotent): seeds empty option lists, roles, default form fields, default rooms; migrates legacy users (role admin -> Ketua; petugas -> role_id null + inactive). Creates admin/admin123 Ketua only if users collection is empty.
+- One-time migration flag in `meta` (key laporan_oma_v1) gave the default "Admin Data Oma & Karyawan" role laporan=1.
 - Akun Saya (/akun): change own name + username (PUT /api/auth/me) and password (POST /api/auth/change-password, old password required).
 - Seed accounts: see memory/test_credentials.md.
 
@@ -26,7 +27,7 @@ users, sessions, categories, units, reasons (option lists: id,name,active,order)
 - Reason named "Lainnya" requires other_note.
 
 ## API (all under /api)
-auth/login, auth/logout, auth/me, today, options/{categories|units|reasons} (GET ?include_inactive, POST, PUT /{id}), users (GET/POST/PUT), items (GET, PUT/DELETE admin), incoming & outgoing (GET ?start&end&q&category_id&limit, POST, PUT/DELETE admin), donations (GET ?q&start&end, summary, POST, PUT/DELETE admin), dashboard, reports/{masuk|keluar|stok|sumbangan} (JSON) and /download?format=pdf|xlsx.
+auth/login, auth/logout, auth/me, today, options/{categories|units|reasons} (GET ?include_inactive, POST, PUT /{id}), users (GET/POST/PUT), items (GET, PUT/DELETE admin), incoming & outgoing (GET ?start&end&q&category_id&limit, POST, PUT/DELETE admin), donations (GET ?q&start&end, summary, POST, PUT/DELETE admin), dashboard, reports/{masuk|keluar|stok|sumbangan|oma|inventaris} (JSON) and /download?format=pdf|xlsx. Needs laporan>=1 plus the kind's module (masuk/keluar/stok->barang, sumbangan, oma, inventaris). oma accepts ?status= (value of the "Status" pilihan field), inventaris accepts ?room_id= (all rooms grouped/sorted by room otherwise). Columns follow the custom form fields.
 
 ## Seed (backend/seed.py, idempotent)
 9 categories, 9 reasons, 9 units; 6 sample items (Beras 50 Kg, Minyak Goreng 20 Liter, Sabun Mandi 35 Pcs, Susu Lansia 3 Dus, Popok Dewasa 3 Paket, Vitamin C 0 Botol) each with one masuk and one keluar this month; 3 donations today (Rp4.000.000 total).

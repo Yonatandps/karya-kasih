@@ -31,7 +31,7 @@ export const NAV: NavItem[] = [
   { to: "/data-pengurus", label: "Data Pengurus", short: "Pengurus", icon: Users, testid: "nav-data-pengurus", show: (u) => can(u, "pengurus") },
   { to: "/data-karyawan", label: "Data Karyawan", short: "Karyawan", icon: IdCard, testid: "nav-data-karyawan", show: (u) => can(u, "karyawan") },
   { to: "/riwayat", label: "Riwayat", short: "Riwayat", icon: History, testid: "nav-riwayat", show: (u) => can(u, "barang") || can(u, "sumbangan") },
-  { to: "/laporan", label: "Laporan", short: "Laporan", icon: FileSpreadsheet, testid: "nav-laporan", show: (u) => can(u, "laporan") && (can(u, "barang") || can(u, "sumbangan")) },
+  { to: "/laporan", label: "Laporan", short: "Laporan", icon: FileSpreadsheet, testid: "nav-laporan", show: (u) => can(u, "laporan") && (["barang", "sumbangan", "oma", "inventaris"] as const).some((m) => can(u, m)) },
   { to: "/akun", label: "Akun Saya", short: "Akun", icon: UserCircle, testid: "nav-akun", show: () => true },
   { to: "/pengaturan", label: "Pengaturan", short: "Pengaturan", icon: Settings, testid: "nav-pengaturan", show: (u) => u.is_ketua || can(u, "barang", 3) },
 ];
